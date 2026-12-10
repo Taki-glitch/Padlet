@@ -32,7 +32,7 @@ test("règles Firestore (actuelles et « partage ») : seules les collections pr
   for (const file of ["firestore.rules", "firestore.rules.partage"]) {
     const rules = read(file);
     const collections = [...rules.matchAll(/match \/([A-Za-z]+)\/\{/g)].map((m) => m[1]).filter((name) => name !== "databases").sort();
-    assert.deepEqual(collections, file.endsWith("partage") ? ["activityLog", "adminNotes", "feedback", "padletItems", "system"] : ["activityLog", "padletItems", "system"], file);
+    assert.deepEqual(collections, ["activityLog", "adminNotes", "feedback", "padletItems", "system"], file);
     assert.ok(!/if\s+true/.test(rules), `${file} : « if true » interdit`);
     for (const allow of rules.matchAll(/allow [a-z, ]+:\s*if([^;]*);/g)) {
       assert.ok(allow[1].includes("request.auth != null") || allow[1].trim() === "false", `${file} : règle sans authentification : ${allow[0].slice(0, 60)}`);
@@ -40,9 +40,10 @@ test("règles Firestore (actuelles et « partage ») : seules les collections pr
     assert.match(rules, /match \/system\/\{docId\} \{[^}]*allow write: if false;/s, `${file} : system doit rester en écriture interdite`);
     assert.match(rules, /allow update, delete: if false;/, `${file} : activityLog doit rester non modifiable`);
   }
-  const target = read("firestore.rules.partage");
-  assert.match(target, /match \/feedback\/\{feedbackId\} \{\s*allow read, delete: if request\.auth != null && request\.auth\.token\.role == 'admin'/, "feedback : lecture réservée aux administrateurs");
-  assert.match(target, /match \/adminNotes\/\{noteId\} \{\s*allow read, delete: if request\.auth != null && request\.auth\.token\.role == 'admin'/, "adminNotes : lecture réservée aux administrateurs");
+  for (const target of [read("firestore.rules"), read("firestore.rules.partage")]) {
+    assert.match(target, /match \/feedback\/\{feedbackId\} \{\s*allow read, delete: if request\.auth != null && request\.auth\.token\.role == 'admin'/, "feedback : lecture réservée aux administrateurs");
+    assert.match(target, /match \/adminNotes\/\{noteId\} \{\s*allow read, delete: if request\.auth != null && request\.auth\.token\.role == 'admin'/, "adminNotes : lecture réservée aux administrateurs");
+  }
 });
 
 test("Edge Functions sans vérification de jeton par la passerelle : le code vérifie l'utilisateur lui-même", () => {
@@ -81,4 +82,13 @@ test("schéma des fiches : les champs validés par les règles sont documentés,
   assert.equal(problems.length, 1);
   assert.match(problems[0].issues.join(" "), /retentionMonths/);
   assert.deepEqual(unknownFields(bad), ["mystere"]);
+});
+
+test("rendu : les vues masquées ne sont redessinées qu'à leur affichage", () => {
+  const source = read("script.js");
+  const body = source.slice(source.indexOf("function render() {"), source.indexOf("function renderWhenVisible("));
+  for (const view of ["timeline", "dashboard", "settings"]) assert.ok(body.includes(`renderWhenVisible("${view}")`), `render() : ${view} doit passer par renderWhenVisible`);
+  assert.ok(!/\brenderTimeline\(\);|\brenderTrash\(\);/.test(body), "render() ne doit plus dessiner directement les vues masquées");
+  assert.match(source, /staleViews\.has\(selected\)\) renderWhenVisible\(selected\)/, "setView doit redessiner une vue devenue visible");
+  assert.ok(!source.includes("getPublicUrl"), "bucket privé : plus d'URL publique enregistrée");
 });

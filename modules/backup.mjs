@@ -33,6 +33,8 @@ export async function uploadOrReuseFile({ path, bytes, upload, readExisting, get
         const existing = await readExisting(path);
         if (!isByteArray(existing) || await sha256Hex(existing) !== await sha256Hex(bytes)) throw new Error("Un fichier différent existe déjà à ce chemin ; aucune fiche n'a été enregistrée.");
     }
+    // Bucket privé : aucune URL n'est enregistrée (l'aperçu passe par une URL signée calculée depuis filePath).
+    if (!getUrl) return "";
     const url = await getUrl(path);
     if (!url) throw new Error("URL du fichier restauré indisponible.");
     return url;

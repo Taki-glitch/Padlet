@@ -1,8 +1,8 @@
 # Contrôles automatiques (GitHub Actions)
 
-**État au 2026-11-12 : aucun workflow GitHub Actions n'est présent dans ce dépôt.** Les étapes ci-dessous décrivent la CI souhaitée et ne sont pas exécutées par GitHub. Ajouter et vérifier les workflows avant de s'appuyer sur ces statuts ou de configurer une protection de branche.
+**État au 2026-12-10 : `.github/workflows/ci.yml` et `.github/workflows/rules-emulator.yml` sont présents.** Vérifier un premier passage vert dans l'onglet *Actions* avant de configurer la protection de branche.
 
-Le workflow à créer `.github/workflows/ci.yml` devra s'exécuter à chaque pull request et à chaque push sur `main` (Node 22, aucun secret, aucun déploiement).
+Le workflow `.github/workflows/ci.yml` s'exécute à chaque pull request et à chaque push sur `main` (Node 22, aucun secret, aucun déploiement).
 
 | Étape | Commande | Ce qu'elle détecte |
 |---|---|---|
@@ -18,4 +18,6 @@ Les imports `https://`, `npm:` et les modules nus (Deno) ne sont pas traités co
 En cas d'échec, ouvrez l'onglet *Actions* de la pull request : le fichier, la ligne et l'import fautifs sont indiqués.
 
 ## Règles Firestore sur l'émulateur
-Le workflow à créer `.github/workflows/rules-emulator.yml` devra exécuter `tests-rules/` sur l'émulateur Firebase, sans donnée réelle, manuellement ou lors d'une modification des règles. Le rendre bloquant après un premier passage vert.
+Le workflow `.github/workflows/rules-emulator.yml` exécute `tests-rules/` sur l'émulateur Firebase, sans donnée réelle, manuellement ou lors d'une pull request qui modifie les règles. Le rendre bloquant après un premier passage vert.
+
+En local : `npm install --no-save firebase-tools@13 @firebase/rules-unit-testing@3 firebase@10`, puis dans `tests-rules/` : `npx firebase emulators:exec --only firestore --project padlet-rules-test "node --test firestore-rules.test.mjs"` (Java 21 requis).

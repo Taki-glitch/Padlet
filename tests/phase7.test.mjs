@@ -117,6 +117,9 @@ test("rules-check : les limites correspondent exactement à firestore.rules", ()
 test("rules-check : détecte ce qui ferait refuser l'écriture", () => {
   assert.deepEqual(ruleViolations({ title: "ok", date: "2026-10-24", tags: ["a"], fileSize: 10, type: "document" }), []);
   assert.match(ruleViolations({ title: "x".repeat(301) })[0], /title.*300/);
+  assert.match(ruleViolations({ shared: true, deletedAt: "2026-12-10" }).join(" "), /corbeille/);
+  assert.match(ruleViolations({ shared: "oui" }).join(" "), /shared/);
+  assert.deepEqual(ruleViolations({ shared: false, deletedAt: "2026-12-10" }), []);
   assert.match(ruleViolations({ date: "2026-10-24T10:00:00Z" })[0], /date.*10/);
   assert.match(ruleViolations({ fileSize: "12" })[0], /fileSize/);
   assert.match(ruleViolations({ type: "autre" })[0], /type/);
@@ -258,19 +261,16 @@ test("partage : plan de préparation (migration) — aucun changement de visibil
   assert.equal(typeof SHARING_ENFORCED, "boolean");
 });
 
-test("règles « partage » : identiques aux règles actuelles sauf la lecture limitée et le champ shared", () => {
+test("règles « partage » : identiques aux règles actuelles sauf la lecture limitée aux fiches partagées", () => {
   const current = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
   const target = readFileSync(new URL("../firestore.rules.partage", import.meta.url), "utf8");
   assert.match(target, /request\.auth\.token\.role == 'admin' \|\| resource\.data\.shared == true/);
-  assert.match(target, /data\.shared is bool/);
-  let reverted = target.split("\n").slice(2).join("\n")
-    .replace("      // PARTAGE : un utilisateur ordinaire ne lit que les fiches `shared == true` (l'application filtre avec where('shared','==',true)).\n      allow read: if request.auth != null\n        && (request.auth.token.role == 'admin' || resource.data.shared == true);", "      allow read: if request.auth != null;")
-    .replace("<= 52428800))\n        && (!('shared' in data) || data.shared is bool);", "<= 52428800));");
-  const notesStart = reverted.indexOf("\n    // Notes privées");
-  const feedbackStart = notesStart > 0 ? notesStart : reverted.indexOf("\n    // Avis des utilisateurs");
-  const feedbackEnd = reverted.indexOf("\n    // État de la dernière purge");
-  assert.ok(feedbackStart > 0 && feedbackEnd > feedbackStart, "bloc feedback introuvable");
-  reverted = reverted.slice(0, feedbackStart) + reverted.slice(feedbackEnd);
+  for (const rules of [current, target]) {
+    assert.match(rules, /data\.shared is bool/);
+    assert.match(rules, /!\('shared' in data && data\.shared == true && 'deletedAt' in data && data\.deletedAt != null\)/, "fiche en corbeille jamais partagée");
+  }
+  const reverted = target.split("\n").slice(2).join("\n")
+    .replace("      // PARTAGE : un utilisateur ordinaire ne lit que les fiches `shared == true` (l'application filtre avec where('shared','==',true)).\n      allow read: if request.auth != null\n        && (request.auth.token.role == 'admin' || resource.data.shared == true);", "      // Lecture encore ouverte à tout compte connecté : la restriction aux fiches partagées est dans firestore.rules.partage.\n      allow read: if request.auth != null;");
   assert.equal(reverted, current, "les deux fichiers de règles ont divergé en dehors du partage");
 });
 

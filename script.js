@@ -71,6 +71,14 @@ const viewThemes = $("view-themes");
 const viewTimeline = $("view-timeline");
 const viewDashboard = $("view-dashboard");
 const viewSettings = $("view-settings");
+// Les vues masquées (frise, tableau de bord, paramètres) ne sont redessinées qu'à leur prochain affichage :
+// chaque synchronisation Firestore ne recalcule ainsi que ce qui est à l'écran.
+const lazyViews = {
+    timeline: { section: () => viewTimeline, draw: () => renderTimeline() },
+    dashboard: { section: () => viewDashboard, draw: () => renderDashboard() },
+    settings: { section: () => viewSettings, draw: () => { renderAdminExpirationReview(); renderTrash(); } }
+};
+const staleViews = new Set();
 const timelineContainer = $("timeline-container");
 const timelineScroll = $("timeline-scroll");
 const formModal = $("form-modal");
@@ -1202,12 +1210,12 @@ async function refreshStorageUsage() {
             if (storageUsedBytes === 0 && documentItems().some((item) => item.filePath)) throw new Error("Mesure impossible : appliquez la migration SQL documents_storage_usage.");
         }
         updateStorageIndicator(storageUsedBytes);
-        renderDashboard();
+        renderWhenVisible("dashboard");
     } catch (error) {
         console.error("Calcul du stockage impossible.", error);
         storageUsedBytes = null;
         updateStorageIndicator(null, "Indisponible");
-        renderDashboard();
+        renderWhenVisible("dashboard");
     }
 }
 
@@ -1227,10 +1235,16 @@ function render() {
     updateSelectionToolbar();
     renderRecentlyViewed();
     renderThemes();
-    renderTimeline();
-    renderDashboard();
-    renderAdminExpirationReview();
-    renderTrash();
+    renderWhenVisible("timeline");
+    renderWhenVisible("dashboard");
+    renderWhenVisible("settings");
+}
+
+function renderWhenVisible(name) {
+    const view = lazyViews[name];
+    if (view.section().classList.contains("hidden")) { staleViews.add(name); return; }
+    staleViews.delete(name);
+    view.draw();
 }
 
 function renderResultsCount() {
@@ -1864,13 +1878,8 @@ async function uploadSelectedFile(id) {
         upsert: false
     });
     if (error) throw error;
-    const { data } = supabase.storage.from("documents").getPublicUrl(filePath);
-    const fileUrl = data.publicUrl;
-    if (!fileUrl) {
-        await removeSupabaseFile(filePath);
-        throw new Error("Supabase n'a pas retourné d'URL publique.");
-    }
-    return { fileUrl, filePath, fileName: file.name, fileType: file.type, fileSize: file.size };
+    // Bucket privé : on n'enregistre plus d'URL publique ; l'aperçu utilise une URL signée calculée depuis filePath.
+    return { fileUrl: "", filePath, fileName: file.name, fileType: file.type, fileSize: file.size };
 }
 
 async function removeSupabaseFile(filePath, throwOnError = false) {
@@ -2225,7 +2234,8 @@ function setView(view) {
     recentlyViewedSection.classList.toggle("hidden", selected !== "themes" || recentlyViewedList.childElementCount === 0);
 
     document.querySelector(".display-mode").classList.toggle("hidden", selected !== "themes");
-    if (selected === "timeline") { savePersonalPreferences(); renderTimeline(); }
+    if (selected === "timeline") savePersonalPreferences();
+    if (selected === "timeline" || staleViews.has(selected)) renderWhenVisible(selected);
 }
 
 btnTheme.addEventListener("click", () => setView("themes")); btnTimeline.addEventListener("click", () => setView("timeline")); btnDashboard.addEventListener("click", () => setView("dashboard")); btnSettings.addEventListener("click", () => setView("settings")); $("btn-add").addEventListener("click", () => openForm());
@@ -2510,7 +2520,6 @@ $("restore-run").addEventListener("click", async () => {
                         if (error || !data) throw new Error(`Fichier déjà présent mais impossible à vérifier : ${error?.message || target}`);
                         return new Uint8Array(await data.arrayBuffer());
                     },
-                    getUrl: (target) => supabase.storage.from("documents").getPublicUrl(target).data.publicUrl,
                     alreadyExists: (error) => /already exists|duplicate/i.test(error?.message || "") || String(error?.statusCode) === "409"
                 });
             },

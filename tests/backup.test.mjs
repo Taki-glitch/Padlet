@@ -148,4 +148,5 @@ test("reprise d'upload : objet existant réutilisable uniquement si son SHA-256 
   assert.equal(await uploadOrReuseFile(args), "https://storage/a1/a.pdf"); assert.equal(reads, 1);
   await assert.rejects(uploadOrReuseFile({ ...args, readExisting: async () => different }), /fichier différent/i);
   await assert.rejects(uploadOrReuseFile({ ...args, upload: async () => { throw new Error("réseau indisponible"); } }), /réseau indisponible/);
+  assert.equal(await uploadOrReuseFile({ ...args, getUrl: undefined }), "", "bucket privé : aucune URL enregistrée");
 });

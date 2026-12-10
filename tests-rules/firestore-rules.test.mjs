@@ -58,6 +58,7 @@ test("écriture des fiches : réservée aux administrateurs, données invalides 
   await assertFails(deleteDoc(doc(as("user"), "padletItems/shared")));
   await assertSucceeds(setDoc(doc(as("admin"), "padletItems/n1"), fresh));
   await assertFails(setDoc(doc(as("admin"), "padletItems/n2"), { ...fresh, type: "autre" }));
+  await assertFails(setDoc(doc(as("admin"), "padletItems/n3"), { ...fresh, shared: true, deletedAt: "2026-12-10T00:00:00.000Z" }), "fiche en corbeille jamais partagée");
   await assertFails(setDoc(doc(as("admin"), "padletItems/n3"), { ...fresh, shared: "oui" }));
   await assertFails(setDoc(doc(as("admin"), "padletItems/n4"), { ...fresh, title: "x".repeat(301) }));
   await assertFails(setDoc(doc(as("admin"), "padletItems/n5"), { ...fresh, fileSize: 60000000 }));
@@ -103,10 +104,13 @@ test("notes privées : administrateurs seulement, jamais lisibles par un utilisa
   await assertSucceeds(getDoc(doc(as("admin"), "adminNotes/shared")));
 });
 
-test("règles ACTUELLES (firestore.rules) : comportement connu — tout utilisateur connecté lit toutes les fiches", async () => {
+test("règles ACTUELLES (firestore.rules) : tout utilisateur connecté lit toutes les fiches, les avis sont acceptés", async () => {
   current = await initializeTestEnvironment({ projectId: "padlet-rules-test-current", firestore: { rules: rules("firestore.rules") } });
   await seed(current);
   await assertSucceeds(getDoc(doc(current.authenticatedContext("usr", { role: "user" }).firestore(), "padletItems/private")));
   await assertFails(getDoc(doc(current.unauthenticatedContext().firestore(), "padletItems/shared")));
+  const userDb = current.authenticatedContext("usr", { role: "user" }).firestore();
+  await assertSucceeds(setDoc(doc(userDb, "feedback/f-current"), { type: "bug", message: "avis envoyé avec les règles actuelles", userId: "usr", at: serverTimestamp() }));
+  await assertFails(getDoc(doc(userDb, "feedback/f-current")));
   await current.cleanup();
 });

@@ -22,7 +22,9 @@ service cloud.firestore {
         && (!('tags' in data) || (data.tags is list && data.tags.size() <= 50) || (data.tags is string && data.tags.size() <= 2000))
         && (!('retentionMonths' in data) || (data.retentionMonths is number && data.retentionMonths >= 0 && data.retentionMonths <= 600) || (data.retentionMonths is string && data.retentionMonths.size() <= 4))
         && (!('fileSize' in data) || (data.fileSize is number && data.fileSize >= 0 && data.fileSize <= 52428800))
-        && (!('shared' in data) || data.shared is bool);
+        && (!('shared' in data) || data.shared is bool)
+        // Une fiche à la corbeille (deletedAt renseigné) ne peut jamais être partagée.
+        && !('shared' in data && data.shared == true && 'deletedAt' in data && data.deletedAt != null);
     }
 
     match /padletItems/{itemId} {

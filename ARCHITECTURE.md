@@ -1,6 +1,6 @@
 # Architecture de Padlet
 
-Ce document décrit ce qui existe réellement dans le dépôt (état : 0.7.0). Détails de mise en place : `README.md` ; sécurité : `docs/SECURITE.md` ; sauvegarde : `docs/SAUVEGARDE-RESTAURATION.md` ; journal et purge : `docs/JOURNAL-PURGE.md`.
+Ce document décrit ce qui existe réellement dans le dépôt (état : 1.0.0-rc.2 et modifications « Non publié » du CHANGELOG). Détails de mise en place : `README.md` ; sécurité : `docs/SECURITE.md` ; sauvegarde : `docs/SAUVEGARDE-RESTAURATION.md` ; journal et purge : `docs/JOURNAL-PURGE.md`.
 
 ## Composants
 | Couche | Technologie | Rôle |

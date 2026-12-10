@@ -28,6 +28,8 @@ export function ruleViolations(data) {
         if (!ok) problems.push("« retentionMonths » hors limites");
     }
     if (has(data, "fileSize") && !(typeof data.fileSize === "number" && data.fileSize >= 0 && data.fileSize <= 52428800)) problems.push("« fileSize » hors limites (50 Mio max)");
+    if (has(data, "shared") && typeof data.shared !== "boolean") problems.push("« shared » doit valoir vrai ou faux");
+    if (data.shared === true && data.deletedAt !== undefined && data.deletedAt !== null) problems.push("une fiche à la corbeille ne peut pas être partagée");
     return problems;
 }
 

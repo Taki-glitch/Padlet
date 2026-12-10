@@ -2,6 +2,14 @@
 
 Les versions sont numérotées à partir de 0.7.0 (première version numérotée ; le numéro vit dans `package.json` et `modules/version.mjs`, un test vérifie qu'ils sont identiques). Les phases 1 à 6 précédentes ne portaient pas de numéro.
 
+## Non publié — Sécurité, CI et rendu
+
+- **Avis et notes privées réparés** : `firestore.rules` (règles en production) accepte maintenant les collections `feedback` et `adminNotes`, avec les mêmes contrôles que `firestore.rules.partage`. Seule différence restante entre les deux fichiers : la lecture des fiches limitée aux fiches partagées. **À publier à la main** dans Firebase → Firestore → Règles.
+- **Corbeille jamais partagée** : les deux fichiers de règles refusent une fiche à la fois en corbeille et `shared: true` (prérequis de l'étape 6 de docs/PARTAGE.md) ; pré-contrôle identique dans `modules/rules-check.mjs`. Test émulateur ajouté.
+- **Bucket privé préparé** : plus d'URL publique enregistrée à l'envoi ni à la restauration ; migration `20261210000000_private_documents_bucket.sql` à appliquer à la main après déploiement (docs/SECURITE.md).
+- **CI GitHub Actions** : `ci.yml` (contrôles + tests à chaque PR et push sur `main`) et `rules-emulator.yml` (règles sur l'émulateur Firebase).
+- **Performance** : la frise, le tableau de bord et les paramètres ne sont redessinés qu'à leur affichage, plus à chaque synchronisation Firestore.
+
 ## 1.0.0-rc.2 — Fonctions serveur plus tolérantes
 
 - `ALLOWED_ORIGINS` : chaque adresse est ramenée à son origine ; une barre finale ou un chemin (`/Padlet/`) saisis par erreur ne bloquent plus la connexion. Test ajouté.

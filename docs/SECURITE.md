@@ -13,10 +13,10 @@
 - **CI** : `scripts/check-pinned.mjs` refuse une bibliothèque du navigateur en version flottante.
 
 ## Ce qui n'est PAS fait (et pourquoi)
-- **Bucket toujours public** : changer la visibilité est une bascule de production, à faire après vérification (procédure ci-dessous).
+- **Bucket encore public en production** : la migration `20261210000000_private_documents_bucket.sql` le rend privé (première étape, voir ci-dessous) mais elle n'est appliquée qu'à la main.
 - **Liste de types MIME côté serveur** : sans inventaire de vos fichiers existants, une liste risquerait de bloquer des envois légitimes. Faites d'abord l'inventaire (requête ci-dessous). Un contrôle de contenu serveur demanderait une Edge Function dédiée.
 - **CSP appliquée** : une CSP en balise `<meta>` ne peut pas fonctionner en mode « rapport seul » et peut bloquer la connexion si elle est trop stricte. Proposition à tester ci-dessous.
-- **Règles Firestore et Storage non testées** (pas d'émulateur ici) : testez-les dans Firebase Console → Règles → *Simulateur* (cas autorisés : admin crée une fiche valide ; cas refusés : utilisateur ordinaire, titre de 400 caractères, `type` inconnu).
+- **Règles Storage non testées** : les règles Firestore sont testées sur l’émulateur (`tests-rules/`, workflow « Règles Firestore ») ; les politiques Storage se vérifient à la main dans Supabase.
 
 ## Inventaire des fichiers existants (SQL Editor, lecture seule)
 ```sql
@@ -26,9 +26,11 @@ from storage.objects where bucket_id = 'documents' group by 1,2 order by 3 desc;
 ```
 Ajoutez à `ALLOWED_EXTENSIONS` toute extension légitime absente de la liste avant de déployer.
 
-## Passage éventuel du bucket en privé (non effectué)
+## Passage du bucket en privé
 
-Le bucket reste public dans cette branche. La bascule seule ne protège pas les fiches privées : la politique `Authenticated read documents` autorise actuellement tout utilisateur authentifié à lire tous les objets. Une URL signée créée par le client ne constitue pas non plus un contrôle d'accès par fiche tant que cette politique reste ouverte.
+**Première étape préparée (à appliquer à la main)** : depuis cette version, les nouvelles fiches n'enregistrent plus d'URL publique (`fileUrl` vide) et la restauration non plus ; l'application n'utilise que des URL signées. La migration `supabase/migrations/20261210000000_private_documents_bucket.sql` passe ensuite le bucket en privé : un lien direct ne s'ouvre plus **sans compte**. Ordre : déployer le site, vérifier aperçus et PDF avec un compte admin et un compte ordinaire, puis appliquer la migration (SQL Editor). Retour arrière dans le fichier.
+
+**Ce qui reste à faire** (étapes 2 à 5 ci-dessous) : La bascule seule ne protège pas les fiches privées : la politique `Authenticated read documents` autorise actuellement tout utilisateur authentifié à lire tous les objets. Une URL signée créée par le client ne constitue pas non plus un contrôle d'accès par fiche tant que cette politique reste ouverte.
 
 Procédure progressive à réaliser après implémentation et validation d'un service de signature autorisé :
 1. Inventorier tous les objets et références Firestore, avec `filePath`, `fileUrl`, fiches actives, corbeille, références dupliquées et chemins hérités (`padlet-files/`). Conserver un export du bilan.

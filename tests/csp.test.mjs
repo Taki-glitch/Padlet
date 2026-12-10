@@ -39,3 +39,11 @@ test("CSP : le projet Supabase configuré est autorisé pour les données, les i
   const firebaseApp = read("script.js").match(/authDomain: "([^"]+)"/)[1];
   assert.ok(policy["frame-src"].includes(`https://${firebaseApp}`), "domaine Firebase Auth (iframe)");
 });
+
+test("CSP : les hôtes des anciens fichiers Firebase (aperçu image et PDF) sont autorisés", () => {
+  const legacy = read("ui/settings.mjs").match(/new Set\(\[("[^\]]+")\]\)\.has\(url\.hostname\)/)?.[1].match(/"([^"]+)"/g).map((h) => `https://${h.slice(1, -1)}`) || [];
+  assert.ok(legacy.length >= 2, "liste des hôtes hérités introuvable");
+  for (const host of legacy) for (const directive of ["img-src", "frame-src", "connect-src"]) {
+    assert.ok(policy[directive].includes(host) || (directive === "connect-src" && policy[directive].includes("https://*.googleapis.com")), `${directive} : ${host} manquant`);
+  }
+});

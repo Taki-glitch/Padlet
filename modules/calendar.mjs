@@ -1,6 +1,5 @@
 // Calendrier mensuel des échéances et expirations (semaines du lundi au dimanche). Calculs purs, dates civiles AAAA-MM-JJ.
 const CIVIL = /^(\d{4})-(\d{2})-(\d{2})$/;
-const pad = (n) => String(n).padStart(2, "0");
 const iso = (date) => date.toISOString().slice(0, 10);
 export const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 

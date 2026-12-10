@@ -1,14 +1,23 @@
-// ÉCRIT MAIS JAMAIS EXÉCUTÉ dans l'environnement de rédaction (pas de navigateur). Vérifie seulement la page de connexion du site publié :
-// elle charge, affiche le formulaire, n'exécute pas d'erreur JavaScript et expose le manifeste. Aucune connexion, aucune donnée.
+// Test de fumée du site publié (workflow .github/workflows/e2e-smoke.yml, lancé après chaque déploiement GitHub Pages) :
+// la page de connexion charge, affiche le formulaire, sans erreur JavaScript ni blocage par la CSP, et expose le manifeste.
+// Aucune connexion, aucune donnée.
 import { test, expect } from "@playwright/test";
 
 test("la page se charge et affiche la connexion sans erreur JavaScript", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => { if (message.type() === "error" && /Content Security Policy|Refused to/i.test(message.text())) errors.push(`CSP : ${message.text()}`); });
+  await page.addInitScript(() => {
+    window.__cspViolations = [];
+    document.addEventListener("securitypolicyviolation", (event) => window.__cspViolations.push(`${event.violatedDirective} ${event.blockedURI}`));
+  });
   await page.goto("./");
   await expect(page).toHaveTitle(/Padlet/);
   await expect(page.locator("#auth-username")).toBeVisible();
   await expect(page.locator("#auth-password")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const violations = await page.evaluate(() => window.__cspViolations);
+  expect(violations, `bloqué par la CSP : ${violations.join(" | ")}`).toEqual([]);
   expect(errors, `erreurs JavaScript : ${errors.join(" | ")}`).toEqual([]);
 });
 

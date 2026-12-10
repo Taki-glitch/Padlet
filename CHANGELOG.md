@@ -4,6 +4,12 @@ Les versions sont numérotées à partir de 0.7.0 (première version numérotée
 
 ## Non publié — Sécurité, CI et rendu
 
+- **Suite du découpage** : cartes des documents (`ui/library.mjs`), fenêtre de lecture (`ui/read.mjs`), formulaires (`ui/forms.mjs`), indexation PDF (`ui/pdf.mjs`) ; `script.js` descend à ~1 140 lignes (session, filtres, rendu commun, suppression, navigation).
+- **CSP** : les anciens fichiers Firebase servis par `storage.googleapis.com` étaient bloqués en aperçu (image, PDF) ; hôte ajouté, test associé (retour de relecture automatique sur la PR 42).
+- **Accessibilité** : à la fermeture de toute fenêtre, le focus clavier revient sur le bouton qui l'avait ouverte (`ui/modal.mjs`) ; piège de tabulation unique pour toutes les fenêtres (doublon de la fenêtre de lecture retiré).
+- **Test de fumée automatique** après chaque déploiement GitHub Pages (`e2e-smoke.yml`), qui détecte aussi les blocages par la CSP.
+- Nettoyage : constante `MAX_FILE_BYTES` et fonction `pad` inutilisées supprimées.
+
 - **Découpage de `script.js` par écran** : frise (`ui/timeline.mjs`), tableau de bord (`ui/dashboard.mjs`), paramètres et administration (`ui/settings.mjs`) ; `script.js` passe de 2 768 à ~1 840 lignes. Aucun changement de comportement voulu. Tests : contexte complet (`tests/ui-split.test.mjs`), ESLint « noms non définis » ajouté à la CI.
 - **Bug corrigé** : `isCivilDate` n'était pas importé dans `script.js` ; la revue des durées de conservation (Paramètres, administrateur) plantait dès qu'une fiche présentait une incohérence corrigible.
 - **CSP appliquée** (balise meta de `index.html`) ; le script anti-flash du thème passe dans `theme-init.js`. Retour arrière : supprimer la balise. Voir docs/CSP.md.

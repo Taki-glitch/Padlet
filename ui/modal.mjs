@@ -5,6 +5,10 @@ const isOpen = (modal) => !modal.classList.contains("hidden");
 
 export function initModalFocusReturn(root = document) {
     const modals = [...root.querySelectorAll(".modal")];
+    // Dernier élément focalisé hors des fenêtres : une fenêtre qui place le focus sur un de ses champs dès l'ouverture
+    // (formulaires) le fait avant que l'observateur ne s'exécute ; l'élément d'origine est donc mémorisé ici, au fil de l'eau.
+    let lastOutside = null;
+    root.addEventListener("focusin", (event) => { if (!modals.some((modal) => modal.contains(event.target))) lastOutside = event.target; }, true);
     const state = new Map(modals.map((modal) => [modal, isOpen(modal)]));
     const observer = new MutationObserver((records) => {
         for (const { target: modal } of records) {
@@ -13,7 +17,8 @@ export function initModalFocusReturn(root = document) {
             state.set(modal, open);
             if (open) {
                 const active = document.activeElement;
-                if (active && active !== document.body && !modal.contains(active)) opener.set(modal, active);
+                const candidate = active && active !== document.body && !modal.contains(active) ? active : lastOutside;
+                if (candidate) opener.set(modal, candidate);
                 continue;
             }
             const previous = opener.get(modal);

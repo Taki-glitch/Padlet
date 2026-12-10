@@ -9,6 +9,7 @@ Le workflow `.github/workflows/ci.yml` s'exécute à chaque pull request et à c
 | Syntaxe | `node scripts/check-syntax.mjs` | erreur de syntaxe dans un `.js`/`.mjs` |
 | Imports | `node scripts/check-imports.mjs` | import relatif ou `src`/`href` vers un fichier absent, mauvaise casse, mauvaise extension (`.js` au lieu de `.mjs`), chemin absolu, dossier `_` sans `.nojekyll` |
 | Versions | `node scripts/check-pinned.mjs` | bibliothèque CDN en version flottante (`@2`, `@latest`) côté navigateur (erreur) ou Edge Functions (avertissement) |
+| Noms non définis | `npx eslint script.js ui modules supabase/functions/_shared` (`eslint.config.mjs`) | variable ou fonction oubliée lors d'un déplacement de code |
 | Tests | `node --test tests/*.mjs` | tests unitaires |
 
 Les imports `https://`, `npm:` et les modules nus (Deno) ne sont pas traités comme des fichiers locaux. Les Edge Functions `.ts` sont vérifiées pour la **syntaxe seulement** (types retirés, imports `https://` non résolus ; Node ≥ 22.13).

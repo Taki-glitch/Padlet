@@ -5,7 +5,7 @@ Ce document décrit ce qui existe réellement dans le dépôt (état : 1.0.0-rc.
 ## Composants
 | Couche | Technologie | Rôle |
 |---|---|---|
-| Interface | `index.html`, `style.css`, `script.js` + `modules/*.mjs` | Application statique servie par GitHub Pages sous `/Padlet/` |
+| Interface | `index.html`, `style.css`, `theme-init.js`, `script.js` + `ui/*.mjs` (écrans) + `modules/*.mjs` | Application statique servie par GitHub Pages sous `/Padlet/` |
 | Comptes | Supabase Auth | Connexion par identifiant (pseudo-e-mail `<identifiant>@auth.padlet.invalid`), table `profiles` (rôle `admin` ou `user`) |
 | Session de données | Firebase Auth (jeton personnalisé) | Edge Function `firebase-custom-token` : échange la session Supabase contre un jeton Firebase portant le rôle |
 | Métadonnées | Firestore | `padletItems` (documents **et** échéances, champ `type`), `activityLog` (journal), `system/lastPurge` (état de la purge) |
@@ -25,4 +25,4 @@ Ce document décrit ce qui existe réellement dans le dépôt (état : 1.0.0-rc.
 - `user` : lecture des fiches, recherche, favoris (stockés localement), préférences personnelles, export .ics, changement de son mot de passe.
 
 ## Où se trouve quoi
-`modules/` logique pure testable (recherche, ics, sauvegarde, corbeille, files, activité…) ; `supabase/functions/_shared/` code partagé navigateur/Edge ; `supabase/migrations/` SQL ; `tests/` tests Node ; `scripts/` contrôles CI.
+`script.js` cœur (session, bibliothèque, fiches, formulaires) ; `ui/` écrans extraits (`timeline.mjs` frise, `dashboard.mjs` tableau de bord, `settings.mjs` paramètres et administration), initialisés par `script.js` avec un contexte (`uiContext`) qui fournit fonctions communes et état partagé — tout nom ajouté à un écran doit y figurer (vérifié par `tests/ui-split.test.mjs`) ; `modules/` logique pure testable (recherche, ics, sauvegarde, corbeille, files, activité…) ; `supabase/functions/_shared/` code partagé navigateur/Edge ; `supabase/migrations/` SQL ; `tests/` tests Node ; `scripts/` contrôles CI.

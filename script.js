@@ -9,43 +9,37 @@ const firebaseConfig = {
 };
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getFirestore, collection, doc, setDoc, deleteDoc, deleteField, onSnapshot, addDoc, getDoc, getDocs, query, orderBy, limit, serverTimestamp, Timestamp, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, deleteField, onSnapshot, getDoc, query, serverTimestamp, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getAuth, getIdTokenResult, signInWithCustomToken, signOut as firebaseSignOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
-import { addRetentionMonths as addMonthsToDate, dateLabel, daysUntil, isDueForPurge, parseCivilDate } from "./supabase/functions/_shared/expiration.mjs";
-import { buildTimelineTicks, timelineDateRatio, timelineGroup, documentGaps } from "./modules/timeline.mjs";
-import { personalPreferencesStorageKey, readPersonalPreferences, writePersonalPreferences } from "./modules/preferences.mjs";
+import { addRetentionMonths as addMonthsToDate, dateLabel, isDueForPurge } from "./supabase/functions/_shared/expiration.mjs";
+import { readPersonalPreferences, writePersonalPreferences } from "./modules/preferences.mjs";
 import { createAuthGateway, hasAdminRole, normalizeUsername } from "./modules/auth.mjs";
-import { deleteDocumentAndFile, PartialDocumentDeletionError } from "./modules/data.mjs";
-import { buildMetadataExportPayload } from "./modules/admin.mjs";
-import { buildBackup, parseBackup, planRestore, executeRestore, uploadOrReuseFile, MAX_BACKUP_ARCHIVE_BYTES } from "./modules/backup.mjs";
-import { splitTrash, trashDaysLeft } from "./modules/trash.mjs";
-import { reconcile } from "./modules/reconcile.mjs";
-import { buildActivityEvent, ACTIVITY_RETENTION_DAYS } from "./modules/activity.mjs";
+import { PartialDocumentDeletionError } from "./modules/data.mjs";
+import { splitTrash } from "./modules/trash.mjs";
 import { checkUpload, createUrlResolver } from "./modules/files.mjs";
 import { linkSegments, isLongText } from "./modules/links.mjs";
 import { APP_VERSION } from "./modules/version.mjs";
 import { searchTerms, hiddenMatchFields } from "./modules/search.mjs";
 import { buildCalendarEvents, buildIcs } from "./modules/ics.mjs";
-import { validatePasswordChange } from "./modules/password.mjs";
 import { ruleViolations, nullFieldsToDelete, effectiveDocument } from "./modules/rules-check.mjs";
 import { extractPdfText, buildSnippet, loadFirst, pdfIndexSummary, needsPdfIndexing } from "./modules/pdftext.mjs";
-import { themeCounts, largestFiles, overdueDeadlines, isDone } from "./modules/dashboard.mjs";
+import { isDone } from "./modules/dashboard.mjs";
 import { sha256Hex, findDuplicates } from "./modules/duplicates.mjs";
 import { sanitizeSaved, addSaved, removeSaved } from "./modules/savedSearches.mjs";
-import { RECURRENCES, recurrenceFor, nextOccurrence, buildNextItem } from "./modules/recurrence.mjs";
-import { indexForDate, centerScroll, currentIndex, stepTarget } from "./modules/timeline-nav.mjs";
-import { calendarEvents, monthGrid, shiftMonth } from "./modules/calendar.mjs";
-import { deadlineStatus, STATUS_LABELS, reminderSummary, reminderMessage, backupReminder } from "./modules/reminders.mjs";
-import { toCsv, ITEM_COLUMNS, ACTIVITY_COLUMNS } from "./modules/csv.mjs";
+import { recurrenceFor, nextOccurrence, buildNextItem } from "./modules/recurrence.mjs";
+import { deadlineStatus, reminderSummary, reminderMessage } from "./modules/reminders.mjs";
+import { toCsv, ITEM_COLUMNS } from "./modules/csv.mjs";
 import { isPinned, withPinnedFirst } from "./modules/pins.mjs";
-import { cleanTotpCode, validateTotpCode, needsMfaChallenge, verifiedTotpFactor } from "./modules/mfa.mjs";
-import { auditItems } from "./modules/schema.mjs";
+import { needsMfaChallenge, verifiedTotpFactor } from "./modules/mfa.mjs";
 import { cleanBulkText, addTag, bulkSummary } from "./modules/bulk.mjs";
-import { FEEDBACK_TYPES, validateFeedback } from "./modules/feedback.mjs";
 import { guideSteps, guideSeenKey } from "./modules/guide.mjs";
-import { effectivelyShared, trashChanges, restoreChanges, sharingMigrationPlan, SHARING_ENFORCED } from "./modules/sharing.mjs";
+import { effectivelyShared, trashChanges, SHARING_ENFORCED } from "./modules/sharing.mjs";
+import { $ } from "./ui/dom.mjs";
+import { initTimeline, timelineDate, timelineTitle, timelineBaseContent, timelineContent, parseTimelineDate, updateTimelineView, renderTimeline } from "./ui/timeline.mjs";
+import { initDashboard, refreshHealth, renderDashboard } from "./ui/dashboard.mjs";
+import { initSettings, updateSharingSummary, askMfaCode, closePasswordModal, expirationDate, expirationConsistency, expirationLabel, renderAdminExpirationReview, readStorageFile, renderTrash, logActivity, downloadFile } from "./ui/settings.mjs";
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
@@ -55,14 +49,8 @@ const supabase = SUPABASE_URL && SUPABASE_ANON_KEY ? createClient(SUPABASE_URL, 
 const authGateway = supabase ? createAuthGateway(supabase) : null;
 let items = [];
 let trashItems = [];
-let timelineNav = null;   // repères de la frise affichée (voir « Navigation dans la frise »)
-let isDragging = false;
-let dragStartX = 0;
-let startScrollLeft = 0;
-let timelineDragTarget = null;
-let suppressTimelineClick = false;
+   // repères de la frise affichée (voir « Navigation dans la frise »)
 
-const $ = (id) => document.getElementById(id);
 const btnTheme = $("btn-theme");
 const btnTimeline = $("btn-timeline");
 const btnDashboard = $("btn-dashboard");
@@ -79,8 +67,7 @@ const lazyViews = {
     settings: { section: () => viewSettings, draw: () => { renderAdminExpirationReview(); renderTrash(); } }
 };
 const staleViews = new Set();
-const timelineContainer = $("timeline-container");
-const timelineScroll = $("timeline-scroll");
+
 const formModal = $("form-modal");
 const readModal = $("read-modal");
 const timelineFormModal = $("timeline-form-modal");
@@ -355,7 +342,6 @@ async function startFirestoreSession(session) {
     await refreshStorageUsage();
 }
 
-
 // --- Échéance terminée / rouverte (administrateur) : champs `done` et `doneAt`, l'échéance reste dans la frise et n'est pas supprimée.
 function updateReadDoneButton() {
     const button = $("read-done");
@@ -429,44 +415,6 @@ $("delete-search").addEventListener("click", () => {
     setStatus(`Recherche « ${name} » supprimée.`);
 });
 
-
-// --- Partage avec les utilisateurs (administrateur) : résumé et « préparation » des anciennes fiches (voir docs/PARTAGE.md).
-function updateSharingSummary() {
-    const el = $("sharing-summary");
-    if (!isAdmin()) { el.textContent = ""; return; }
-    const plan = sharingMigrationPlan(items, trashItems);
-    const { alreadyShared, alreadyPrivate } = plan.counts;
-    el.textContent = `Partagées : ${alreadyShared} · Non partagées : ${alreadyPrivate} · À préparer : ${plan.writes.length}. Filtre côté utilisateurs : ${SHARING_ENFORCED ? "actif" : "pas encore activé"}.`;
-}
-$("sharing-simulate").addEventListener("click", () => {
-    if (!requireAdmin()) return;
-    const { writes, counts } = sharingMigrationPlan(items, trashItems);
-    $("sharing-status").textContent = writes.length
-        ? `Simulation (rien n’est écrit) : ${counts.share} fiche(s) active(s) deviendront « partagées » (comme aujourd’hui), ${counts.hideTrash} fiche(s) en corbeille deviendront non partagées.`
-        : "Rien à préparer : toutes les fiches ont déjà un état de partage.";
-    $("sharing-apply").disabled = !writes.length;
-});
-$("sharing-apply").addEventListener("click", async () => {
-    if (!requireAdmin()) return;
-    const button = $("sharing-apply"), status = $("sharing-status"), { writes } = sharingMigrationPlan(items, trashItems);
-    if (!writes.length) { status.textContent = "Rien à préparer."; button.disabled = true; return; }
-    if (!window.confirm(`Préparer le partage de ${writes.length} fiche(s) ?\nLes fiches actives restent visibles par tous (comme aujourd’hui) ; ensuite vous pourrez en rendre certaines non partagées. Aucune fiche n’est supprimée.`)) return;
-    button.disabled = true;
-    let done = 0; const failures = [];
-    try {
-        await refreshAdminFirestoreSession();
-        for (const [index, write] of writes.entries()) {
-            status.textContent = `Préparation ${index + 1}/${writes.length}…`;
-            try { await mergeItem(write.id, write.patch); done += 1; }
-            catch (error) { console.error("Préparation du partage impossible pour", write.id, error?.code, error); failures.push(write.id); if (failures.length >= 3) break; }
-        }
-        await logActivity({ action: "sharing.prepare", resourceType: "document", count: done });
-        status.textContent = failures.length ? `Arrêté : ${done} fiche(s) préparée(s), ${failures.length} échec(s). Relancez la simulation puis réessayez.` : `Terminé : ${done} fiche(s) préparée(s).`;
-    } catch (error) { console.error(error); status.textContent = `Préparation interrompue : ${error.message || "erreur inconnue"}`; }
-    finally { button.disabled = Boolean(failures.length === 0); }
-});
-
-
 // --- Actions groupées (administrateur) : partager, thème, tag sur la sélection. Bilan détaillé, échecs listés, rien de silencieux.
 async function bulkUpdateSelected(description, patchFor) {
     if (!requireAdmin()) return;
@@ -526,117 +474,6 @@ function maybeShowGuide() {
 $("btn-guide").addEventListener("click", () => { setAccountMenu(false); openGuide(); });
 $("close-guide").addEventListener("click", closeGuide);
 $("guide-ok").addEventListener("click", closeGuide);
-
-// --- Donner un avis : enregistré dans la collection Firestore « feedback » (lisible seulement par les administrateurs).
-// Le succès n'est annoncé qu'après la confirmation de Firestore ; sans règle publiée, l'envoi échoue et le dit.
-let lastFeedbackAt = 0;
-function setFeedbackStatus(message, isError = false) { const el = $("feedback-status"); el.textContent = message; el.classList.toggle("error", isError); }
-function closeFeedback() { $("feedback-form").reset(); setFeedbackStatus(""); $("feedback-modal").classList.add("hidden"); }
-$("btn-feedback").addEventListener("click", () => {
-    if (!currentUser) return;
-    setAccountMenu(false); setFeedbackStatus("");
-    $("feedback-page").value = btnTimeline.classList.contains("active") ? "Frise" : btnDashboard.classList.contains("active") ? "Tableau de bord" : "Documents";
-    $("feedback-modal").classList.remove("hidden"); $("feedback-message").focus();
-});
-$("close-feedback").addEventListener("click", closeFeedback);
-$("cancel-feedback").addEventListener("click", closeFeedback);
-$("feedback-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const submit = $("feedback-submit");
-    if (submit.disabled || !currentUser) return;
-    const result = validateFeedback({ type: $("feedback-type").value, message: $("feedback-message").value, steps: $("feedback-steps").value, page: $("feedback-page").value });
-    if (result.error) { setFeedbackStatus(result.error, true); return; }
-    if (Date.now() - lastFeedbackAt < 30000) { setFeedbackStatus("Patientez quelques secondes avant d’envoyer un autre avis.", true); return; }
-    submit.disabled = true; submit.textContent = "Envoi…"; setFeedbackStatus("");
-    try {
-        await addDoc(collection(db, "feedback"), { ...result.data, appVersion: APP_VERSION, userId: currentUser.id, at: serverTimestamp() });
-        lastFeedbackAt = Date.now();
-        closeFeedback();
-        setStatus("Merci, votre avis a bien été enregistré.");
-    } catch (error) {
-        console.error("Envoi de l'avis impossible", error?.code, error);
-        setFeedbackStatus(error?.code === "permission-denied" ? "L’envoi n’est pas encore activé (l’administrateur doit publier les règles Firestore à jour). Votre avis n’a pas été envoyé." : "L’avis n’a pas pu être envoyé. Réessayez plus tard.", true);
-    } finally { submit.disabled = false; submit.textContent = "Envoyer"; }
-});
-$("feedback-load").addEventListener("click", async () => {
-    if (!requireAdmin()) return;
-    const list = $("feedback-list"), button = $("feedback-load");
-    button.disabled = true; list.textContent = "Chargement…";
-    try {
-        await refreshAdminFirestoreSession();
-        const snapshot = await getDocs(query(collection(db, "feedback"), orderBy("at", "desc"), limit(50)));
-        if (snapshot.empty) { list.textContent = "Aucun avis reçu."; return; }
-        list.replaceChildren(...snapshot.docs.map((entry) => {
-            const data = entry.data(), div = document.createElement("div");
-            div.className = "feedback-entry";
-            div.textContent = `${FEEDBACK_TYPES[data.type] || data.type} · ${data.at?.toDate ? data.at.toDate().toLocaleString("fr-FR") : ""} · v${data.appVersion || "?"} · ${data.page || "—"} · compte ${String(data.userId || "").slice(0, 8)}\n${data.message || ""}${data.steps ? `\nÉtapes : ${data.steps}` : ""}`;
-            return div;
-        }));
-    } catch (error) { console.error(error); list.textContent = "Impossible de lire les avis (règles Firestore à publier ?)."; }
-    finally { button.disabled = false; }
-});
-document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    if (!$("guide-modal").classList.contains("hidden")) closeGuide();
-    if (!$("feedback-modal").classList.contains("hidden")) closeFeedback();
-});
-
-// --- Contrôle des fiches (administrateur, lecture seule) : fiches que les règles refuseraient, champs inconnus, partage absent.
-$("items-audit-run").addEventListener("click", () => {
-    if (!requireAdmin()) return;
-    const box = $("items-audit-result"), report = auditItems([...items, ...trashItems]);
-    const { counts, problems } = report;
-    const summary = document.createElement("p");
-    summary.textContent = `${counts.total} fiche(s) contrôlée(s) (corbeille comprise) : ${counts.ruleProblems} avec un problème de règles, ${counts.unknown} avec un champ inconnu, ${counts.missingShared} sans état de partage. Rien n’a été modifié.`;
-    const lines = problems.slice(0, 15).map((entry) => { const div = document.createElement("div"); div.className = "feedback-entry"; div.textContent = `« ${entry.title} » : ${entry.issues.join(" · ")}`; return div; });
-    if (problems.length > 15) { const more = document.createElement("p"); more.textContent = `… et ${problems.length - 15} autre(s).`; lines.push(more); }
-    box.replaceChildren(summary, ...lines);
-});
-
-// --- Navigation dans la frise (graphique ou liste) : début, fin, aujourd'hui, période précédente/suivante, aller à une date.
-function createTimelineList(dated, grouping) {
-    const wrapper = document.createElement("div");
-    let list = null, lastKey = null;
-    dated.forEach((item) => {
-        const group = timelineGroup(timelineDate(item), grouping);
-        if (!list || (group && group.key !== lastKey)) {
-            if (group) { const heading = document.createElement("h3"); heading.className = "timeline-list-heading"; heading.textContent = group.label; wrapper.append(heading); }
-            list = document.createElement("ol"); list.className = "timeline-list"; list.setAttribute("aria-label", group ? group.label : "Éléments de la frise"); wrapper.append(list);
-            lastKey = group?.key ?? null;
-        }
-        const li = document.createElement("li"); li.dataset.date = timelineDate(item);
-        const time = document.createElement("time"); time.dateTime = timelineDate(item); time.textContent = dateLabel(timelineDate(item));
-        li.append(time, createTimelineEntry(item)); list.append(li);
-    });
-    return wrapper;
-}
-function timelineCurrentIndex() {
-    if (!timelineNav) return -1;
-    return timelineNav.mode === "track" ? currentIndex(timelineScroll.scrollLeft, timelineNav.column, timelineScroll.clientWidth, timelineNav.dates.length) : timelineNav.index;
-}
-function timelineJump(index) {
-    if (!timelineNav || index < 0) { setStatus("Aucun élément daté à atteindre.", true); return; }
-    timelineNav.index = index;
-    if (timelineNav.mode === "track") timelineScroll.scrollTo({ left: centerScroll(index, timelineNav.column, timelineScroll.clientWidth), behavior: "smooth" });
-    else { const target = timelineContainer.querySelectorAll("li")[index]; target?.scrollIntoView({ block: "center", behavior: "smooth" }); target?.querySelector("button")?.focus({ preventScroll: true }); }
-}
-function timelineStep(direction) {
-    if (!timelineNav) { setStatus("Aucun élément daté à atteindre.", true); return; }
-    timelineJump(stepTarget({ starts: timelineNav.starts, index: timelineCurrentIndex(), direction, column: timelineNav.column, viewport: timelineScroll.clientWidth, count: timelineNav.dates.length }));
-}
-$("tl-start").addEventListener("click", () => timelineJump(timelineNav?.dates.length ? 0 : -1));
-$("tl-end").addEventListener("click", () => timelineJump(timelineNav?.dates.length ? timelineNav.dates.length - 1 : -1));
-$("tl-today").addEventListener("click", () => timelineJump(timelineNav ? indexForDate(timelineNav.dates, localDateValue(new Date())) : -1));
-$("tl-prev").addEventListener("click", () => timelineStep(-1));
-$("tl-next").addEventListener("click", () => timelineStep(1));
-$("tl-go").addEventListener("click", () => {
-    const value = $("tl-date").value;
-    if (!value) { setStatus("Choisissez une date.", true); return; }
-    timelineJump(timelineNav ? indexForDate(timelineNav.dates, value) : -1);
-});
-$("tl-all").addEventListener("click", () => { resetFilters(); render(); setStatus("Tous les éléments sont affichés."); });
-$("timeline-list").addEventListener("change", () => updateTimelineView({ list: $("timeline-list").checked }));
-
 
 // --- Export CSV des fiches affichées (filtres et recherche en cours) ---
 $("export-csv").addEventListener("click", () => {
@@ -706,32 +543,6 @@ $("read-note-save").addEventListener("click", async () => {
     finally { button.disabled = false; }
 });
 
-// --- Calendrier mensuel (tableau de bord) : échéances non terminées + expirations ---
-const todayParts = () => { const [year, month] = localDateValue(new Date()).split("-").map(Number); return { year, month }; };
-let calendarMonth = todayParts();
-function renderCalendar() {
-    const grid = $("calendar-grid"), today = localDateValue(new Date());
-    const model = monthGrid(calendarMonth.year, calendarMonth.month, calendarEvents(items), today);
-    $("cal-label").textContent = model.label;
-    const cells = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((name) => { const head = document.createElement("div"); head.className = "calendar-head"; head.setAttribute("role", "columnheader"); head.textContent = name; return head; });
-    model.weeks.flat().forEach((cell) => {
-        const box = document.createElement("div"); box.className = `calendar-cell${cell.inMonth ? "" : " out"}${cell.today ? " today" : ""}`; box.setAttribute("role", "cell");
-        const day = document.createElement("span"); day.className = "calendar-day"; day.textContent = String(cell.day); box.append(day);
-        cell.events.forEach((event) => {
-            const button = document.createElement("button"); button.type = "button"; button.className = "calendar-event";
-            const prefix = event.kind === "expiry" ? "Expiration : " : event.inProgress ? "En cours : " : "Échéance : ";
-            button.textContent = `${prefix}${event.title}`; button.title = `${dateLabel(event.date)} — ${prefix}${event.title}`;
-            button.addEventListener("click", () => { const item = items.find((entry) => entry.id === event.id); if (item) openReadModal(item); });
-            box.append(button);
-        });
-        cells.push(box);
-    });
-    grid.replaceChildren(...cells);
-}
-$("cal-prev").addEventListener("click", () => { calendarMonth = shiftMonth(calendarMonth.year, calendarMonth.month, -1); renderCalendar(); });
-$("cal-next").addEventListener("click", () => { calendarMonth = shiftMonth(calendarMonth.year, calendarMonth.month, 1); renderCalendar(); });
-$("cal-today").addEventListener("click", () => { calendarMonth = todayParts(); renderCalendar(); });
-
 // --- Bandeau de rappel (échéances proches ou dépassées, sauvegarde) et état de la connexion ---
 let bannerDismissed = false, backupNotice = "";
 function updateReminders() {
@@ -746,34 +557,6 @@ function updateReminders() {
 function updateOnlineBanner() { $("offline-banner").classList.toggle("hidden", navigator.onLine !== false); }
 window.addEventListener("online", updateOnlineBanner); window.addEventListener("offline", updateOnlineBanner); updateOnlineBanner();
 
-// --- Santé du site (administrateur) : dernière sauvegarde, dernière purge, PDF, partage, conformité des fiches ---
-async function refreshHealth() {
-    if (!isAdmin()) return;
-    const list = $("health-list"), button = $("health-refresh");
-    button.disabled = true;
-    const lines = [];
-    try {
-        await refreshAdminFirestoreSession();
-        const backups = await getDocs(query(collection(db, "activityLog"), where("action", "==", "backup.create"), limit(30)));
-        const times = backups.docs.map((entry) => entry.data()).filter((e) => e.result !== "failure" && e.at?.toMillis).map((e) => e.at.toMillis());
-        const last = times.length ? Math.max(...times) : null;
-        lines.push(`Dernière sauvegarde : ${last ? new Date(last).toLocaleString("fr-FR") : "aucune enregistrée au journal"}.`);
-        backupNotice = backupReminder(last, Date.now());
-    } catch (error) { lines.push("Dernière sauvegarde : lecture du journal impossible (règles Firestore à publier ?)."); }
-    try {
-        const purge = await getDoc(doc(db, "system", "lastPurge"));
-        const p = purge.exists() ? purge.data() : null;
-        lines.push(p ? `Dernière purge planifiée : ${p.ranAt?.toDate ? p.ranAt.toDate().toLocaleString("fr-FR") : "date inconnue"} (${p.deleted} supprimé(s)).` : "Dernière purge planifiée : aucune trace.");
-    } catch (error) { lines.push("Dernière purge : lecture impossible."); }
-    const pdf = pdfIndexSummary(items.filter(isPdfItem)), sharing = sharingMigrationPlan(items, trashItems), audit = auditItems([...items, ...trashItems]);
-    lines.push(`PDF : ${pdf.total} · à indexer : ${pdf.todo}.`);
-    lines.push(`Partage : ${sharing.counts.alreadyShared} partagée(s), ${sharing.counts.alreadyPrivate} non partagée(s), ${sharing.writes.length} à préparer. Filtre utilisateurs : ${SHARING_ENFORCED ? "actif" : "pas encore activé"}.`);
-    lines.push(`Fiches : ${audit.counts.total} contrôlées, ${audit.counts.ruleProblems} avec un problème de règles, ${audit.counts.unknown} avec un champ inconnu.`);
-    list.replaceChildren(...lines.map((text) => { const p = document.createElement("p"); p.textContent = text; return p; }));
-    updateReminders();
-    button.disabled = false;
-}
-$("health-refresh").addEventListener("click", refreshHealth);
 let healthChecked = false;
 
 // --- Raccourcis clavier (hors champs de saisie) : / rechercher · ? guide · n ajouter (admin) · 1 2 3 changer de vue ---
@@ -788,74 +571,6 @@ document.addEventListener("keydown", (event) => {
     else if (event.key === "1") btnTheme.click();
     else if (event.key === "2") btnTimeline.click();
     else if (event.key === "3") btnDashboard.click();
-});
-
-// --- Authentification à deux étapes (code d'une application d'authentification, protocole TOTP de Supabase Auth) ---
-function askMfaCode(factorId) {
-    return new Promise((resolve) => {
-        const modal = $("mfa-modal"), input = $("mfa-login-code"), status = $("mfa-login-status"), verify = $("mfa-login-verify"), cancel = $("mfa-login-cancel");
-        input.value = ""; status.textContent = ""; modal.classList.remove("hidden"); input.focus();
-        const finish = (ok) => { modal.classList.add("hidden"); verify.onclick = null; cancel.onclick = null; resolve(ok); };
-        cancel.onclick = () => finish(false);
-        verify.onclick = async () => {
-            const problem = validateTotpCode(input.value);
-            if (problem) { status.textContent = problem; return; }
-            verify.disabled = true;
-            try {
-                const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId });
-                if (challengeError) throw challengeError;
-                const { error } = await supabase.auth.mfa.verify({ factorId, challengeId: challenge.id, code: cleanTotpCode(input.value) });
-                if (error) throw error;
-                finish(true);
-            } catch (error) { status.textContent = "Code incorrect ou expiré. Réessayez."; }
-            finally { verify.disabled = false; }
-        };
-    });
-}
-let pendingMfaFactor = "";
-async function refreshMfaStatus() {
-    if (!supabase || !currentUser) return;
-    try {
-        const { data } = await supabase.auth.mfa.listFactors();
-        const active = verifiedTotpFactor(data);
-        $("mfa-status").textContent = active ? "Activée : un code est demandé à chaque connexion." : "Désactivée : seul le mot de passe est demandé.";
-        $("mfa-enroll").classList.toggle("hidden", Boolean(active)); $("mfa-disable").classList.toggle("hidden", !active);
-    } catch (error) { $("mfa-status").textContent = "État indisponible (authentification à deux étapes non activée dans Supabase ?)."; }
-}
-$("btn-settings").addEventListener("click", refreshMfaStatus);
-$("mfa-enroll").addEventListener("click", async () => {
-    const status = $("mfa-status");
-    try {
-        const { data: existing } = await supabase.auth.mfa.listFactors();
-        for (const factor of existing?.all || []) if (factor.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: factor.id });
-        const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Padlet ${new Date().toISOString()}` });
-        if (error) throw error;
-        pendingMfaFactor = data.id; $("mfa-qr").src = data.totp.qr_code; $("mfa-secret").textContent = data.totp.secret; $("mfa-code").value = "";
-        $("mfa-enroll-area").classList.remove("hidden"); $("mfa-code").focus();
-    } catch (error) { console.error(error); status.textContent = "Activation impossible (authentification à deux étapes non activée dans Supabase ?)."; }
-});
-$("mfa-confirm").addEventListener("click", async () => {
-    const status = $("mfa-status"), problem = validateTotpCode($("mfa-code").value);
-    if (problem) { status.textContent = problem; return; }
-    try {
-        const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: pendingMfaFactor });
-        if (challengeError) throw challengeError;
-        const { error } = await supabase.auth.mfa.verify({ factorId: pendingMfaFactor, challengeId: challenge.id, code: cleanTotpCode($("mfa-code").value) });
-        if (error) throw error;
-        $("mfa-enroll-area").classList.add("hidden"); pendingMfaFactor = "";
-        await refreshMfaStatus();
-        await logActivity({ action: "account.mfa-enable", resourceType: "account", resourceId: currentUser.id });
-    } catch (error) { status.textContent = "Code incorrect ou expiré. Réessayez."; }
-});
-$("mfa-disable").addEventListener("click", async () => {
-    if (!window.confirm("Désactiver l’authentification à deux étapes ? Seul le mot de passe sera demandé.")) return;
-    try {
-        const { data } = await supabase.auth.mfa.listFactors();
-        const active = verifiedTotpFactor(data);
-        if (active) { const { error } = await supabase.auth.mfa.unenroll({ factorId: active.id }); if (error) throw error; }
-        await refreshMfaStatus();
-        await logActivity({ action: "account.mfa-disable", resourceType: "account", resourceId: currentUser.id });
-    } catch (error) { console.error(error); $("mfa-status").textContent = "Désactivation impossible : reconnectez-vous puis réessayez."; }
 });
 
 // --- Lien direct vers une fiche : #fiche=<id>. Seules les fiches actives déjà autorisées par Firestore sont ouvertes
@@ -889,32 +604,6 @@ $("export-calendar").addEventListener("click", () => {
     $("settings-status").textContent = `${events.length} événement${events.length > 1 ? "s" : ""} exporté${events.length > 1 ? "s" : ""}${skipped.length ? ` · ${skipped.length} ignoré${skipped.length > 1 ? "s" : ""} (date invalide)` : ""}.`;
 });
 
-// --- Changement de mot de passe personnel : réauthentification (mot de passe actuel), puis Supabase Auth.
-// Le mot de passe n'est jamais stocké ni journalisé ; le succès n'est affiché qu'après la réponse du serveur.
-function setPasswordStatus(message, isError = false) { const el = $("password-status"); el.textContent = message; el.classList.toggle("error", isError); }
-function closePasswordModal() { $("password-form").reset(); setPasswordStatus(""); for (const id of ["password-current", "password-new", "password-confirm"]) $(id).type = "password"; $("password-modal").classList.add("hidden"); $("btn-change-password").focus(); }
-$("btn-change-password").addEventListener("click", () => { if (!currentUser) return; setPasswordStatus(""); $("password-modal").classList.remove("hidden"); $("password-current").focus(); });
-$("close-password").addEventListener("click", closePasswordModal);
-$("cancel-password").addEventListener("click", closePasswordModal);
-$("password-show").addEventListener("change", (event) => { for (const id of ["password-current", "password-new", "password-confirm"]) $(id).type = event.target.checked ? "text" : "password"; });
-$("password-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const submit = $("password-submit");
-    if (submit.disabled || !currentUser || !currentProfile) return;
-    const values = { current: $("password-current").value, next: $("password-new").value, confirm: $("password-confirm").value };
-    const problem = validatePasswordChange(values);
-    if (problem) { setPasswordStatus(problem, true); return; }
-    submit.disabled = true; submit.textContent = "Modification…"; setPasswordStatus("");
-    try {
-        const { error: reauthError } = await authGateway.signInWithUsername(currentProfile.username, values.current);
-        if (reauthError) { setPasswordStatus("Le mot de passe actuel est incorrect.", true); return; }
-        const { error } = await supabase.auth.updateUser({ password: values.next });
-        if (error) { setPasswordStatus("Le mot de passe n’a pas pu être modifié. Réessayez ou choisissez un mot de passe différent.", true); return; }
-        closePasswordModal();
-        $("settings-status").textContent = "Mot de passe modifié.";
-    } catch (error) { console.error("Changement de mot de passe impossible."); setPasswordStatus("Connexion indisponible. Réessayez plus tard.", true); }
-    finally { submit.disabled = false; submit.textContent = "Modifier"; $("password-current").value = ""; $("password-new").value = ""; $("password-confirm").value = ""; }
-});
 $("app-version").textContent = `Version ${APP_VERSION}`;
 
 async function initialiseAuthentication() {
@@ -1359,171 +1048,6 @@ function renderThemes() {
     });
 }
 
-function expirationDate(item) {
-    if (item.type !== "document") return "";
-    if (item.expiresAt) return parseCivilDate(item.expiresAt) ? item.expiresAt : "";
-    return addMonthsToDate(item.date, Number(item.retentionMonths));
-}
-function expirationConsistency(item) {
-    if (item.type !== "document" || !isAdmin()) return "";
-    const rawMonths = item.retentionMonths;
-    const hasExpiry = item.expiresAt !== undefined && item.expiresAt !== null && item.expiresAt !== "";
-    if (rawMonths === undefined || rawMonths === null || rawMonths === "") {
-        return hasExpiry ? "Durée de conservation absente alors qu’une date d’échéance est enregistrée." : "";
-    }
-    const months = Number(rawMonths);
-    const calculated = Number.isInteger(months) && months > 0 ? addMonthsToDate(item.date, months) : null;
-    if (!calculated) return "Durée ou date du document invalide : vérifiez l’échéance enregistrée.";
-    if (!hasExpiry || !parseCivilDate(item.expiresAt) || item.expiresAt !== calculated) {
-        return `Échéance incohérente : la durée de ${months} mois donne le ${dateLabel(calculated)}, mais la valeur enregistrée diffère.`;
-    }
-    return "";
-}
-function expirationLabel(item) {
-    const days = daysUntil(expirationDate(item));
-    if (days === null || days < 0 || days > 30) return "";
-    if (days === 0) return "Expire aujourd'hui";
-    if (days === 1) return "Expire demain";
-    return `Expire dans ${days} jours`;
-}
-function renderAdminExpirationReview() {
-    const container = $("admin-expiration-list");
-    if (!isAdmin()) { container.replaceChildren(); return; }
-    const scheduled = documentItems()
-        .filter((item) => item.retentionMonths !== undefined && item.retentionMonths !== null && item.retentionMonths !== "" || item.expiresAt !== undefined && item.expiresAt !== null && item.expiresAt !== "")
-        .sort((a, b) => String(a.expiresAt || "9999-99-99").localeCompare(String(b.expiresAt || "9999-99-99")));
-    container.replaceChildren();
-    if (!scheduled.length) {
-        container.append(createEmpty("Aucun document ne comporte de durée ou de date de suppression automatique."));
-        return;
-    }
-    scheduled.forEach((item) => {
-        const row = document.createElement("article"); row.className = "admin-expiration-row";
-        const title = document.createElement("strong"); title.textContent = item.title || "Sans titre";
-        const rawMonths = item.retentionMonths;
-        const months = Number(rawMonths);
-        const retentionLabel = rawMonths === undefined || rawMonths === null || rawMonths === ""
-            ? "Non définie"
-            : Number.isSafeInteger(months) && months > 0 ? `${months} mois` : `Valeur invalide (${String(rawMonths)})`;
-        const details = document.createElement("p"); details.textContent = `Date documentaire : ${dateLabel(item.date)} · Durée : ${retentionLabel} · Date d’expiration enregistrée : ${item.expiresAt || "Non définie"}`;
-        const warning = expirationConsistency(item);
-        const state = document.createElement("p");
-        state.className = warning ? "admin-expiration-warning" : "admin-expiration-ok";
-        const days = daysUntil(item.expiresAt);
-        const schedule = days === null
-            ? "Aucune date d’expiration exploitable : la fonction serveur ne doit pas supprimer ce document sur cette valeur."
-            : days < 0
-                ? "Date dépassée : la purge serveur pourra traiter le document lors d’un passage planifié si les champs concordent."
-                : days === 0
-                    ? "Échéance valable jusqu’à la fin de cette date ; la purge quotidienne intervient lors d’un passage ultérieur."
-                    : `Échéance à venir : le document ne doit pas être purgé avant le ${dateLabel(item.expiresAt)}.`;
-        state.textContent = warning ? `${warning} ${schedule}` : schedule;
-        row.append(title, details, state);
-        if (warning && isCivilDate(item.date) && Number.isSafeInteger(months) && months > 0) {
-            const correctedDate = addMonthsToDate(item.date, months);
-            if (correctedDate) {
-                const repair = document.createElement("button"); repair.type = "button"; repair.textContent = "Recalculer l’échéance";
-                repair.addEventListener("click", async () => {
-                    const past = isDueForPurge(correctedDate, localDateValue(new Date()));
-                    const confirmation = `Remplacer ${item.expiresAt || "aucune date enregistrée"} par ${correctedDate}${past ? " (déjà passée : la purge pourra supprimer le document lors de son prochain passage)" : ""} ?`;
-                    if (!window.confirm(confirmation)) return;
-                    repair.disabled = true;
-                    try {
-                        await refreshAdminFirestoreSession();
-                        await mergeItem(item.id, { expiresAt: correctedDate });
-                        await logActivity({ action: "document.expiry-recalculate", resourceType: "document", resourceId: item.id, label: item.title });
-                        setStatus(`Échéance corrigée au ${dateLabel(correctedDate)}.`);
-                    } catch (error) { console.error("Correction d’échéance impossible.", error); setStatus("Impossible de corriger l’échéance.", true); }
-                    finally { repair.disabled = false; }
-                });
-                row.append(repair);
-            }
-        }
-        container.append(row);
-    });
-}
-async function exportDocumentMetadata() {
-    if (!requireAdmin()) return;
-    const button = $("export-document-metadata");
-    const status = $("backup-export-status");
-    button.disabled = true;
-    status.textContent = "Préparation de l’export…";
-    try {
-        await refreshAdminFirestoreSession();
-        const payload = buildMetadataExportPayload(sortDocuments(documentItems()));
-        const { documents } = payload;
-        const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" }));
-        const download = document.createElement("a");
-        download.href = blobUrl;
-        download.download = `padlet-metadonnees-${new Date().toISOString().slice(0, 10)}.json`;
-        download.click();
-        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-        status.textContent = `Export créé : ${documents.length} document${documents.length === 1 ? "" : "s"}. Il contient les métadonnées et chemins/URL des fichiers, pas les objets eux-mêmes ; il ne constitue pas une sauvegarde complète des fichiers.`;
-    } catch (error) {
-        console.error("Export des métadonnées impossible.", error);
-        status.textContent = error instanceof Error && error.message ? error.message : "L’export n’a pas pu être généré.";
-    } finally { button.disabled = false; }
-}
-
-function dashboardMetric(label, value, onClick) {
-    const metric = document.createElement(onClick ? "button" : "article"); metric.className = "dashboard-metric";
-    if (onClick) { metric.type = "button"; metric.addEventListener("click", onClick); }
-    const name = document.createElement("span"); name.textContent = label;
-    const amount = document.createElement("strong"); amount.textContent = value;
-    metric.append(name, amount); return metric;
-}
-function renderDashboardList(container, entries, emptyMessage, detail, onOpen) {
-    container.replaceChildren();
-    if (!entries.length) { container.append(createEmpty(emptyMessage)); return; }
-    const list = document.createElement("div"); list.className = "dashboard-list";
-    entries.forEach((item) => {
-        const row = document.createElement(onOpen ? "button" : "div"); row.className = "dashboard-list-item";
-        if (onOpen) { row.type = "button"; row.addEventListener("click", () => onOpen(item)); }
-        const title = document.createElement("strong"); title.textContent = item.type === "deadline" ? timelineTitle(item) || "Sans titre" : item.title || "Sans titre";
-        const info = document.createElement("small"); info.textContent = detail(item);
-        row.append(title, info); list.append(row);
-    });
-    container.append(list);
-}
-function renderDashboard() {
-    renderCalendar();
-    $("health-panel").classList.toggle("hidden", !isAdmin());
-    const documents = documentItems();
-    const used = Number.isFinite(storageUsedBytes) ? storageUsedBytes : null;
-    const remaining = used === null ? null : Math.max(0, STORAGE_LIMIT_BYTES - used);
-    const incomplete = documents.filter((item) => documentGaps(item).length);
-    const usedMetric = dashboardMetric("Espace utilisé", used === null ? "Indisponible" : `${formatMegabytes(used)} / ${formatMegabytes(STORAGE_LIMIT_BYTES)}`);
-    if (used !== null) {
-        const percent = Math.min(100, (used / STORAGE_LIMIT_BYTES) * 100);
-        const bar = document.createElement("div"); bar.className = `storage-bar${percent >= 90 ? " full" : ""}`;
-        bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", "Espace de stockage utilisé");
-        bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", String(Math.round(percent)));
-        const fill = document.createElement("span"); fill.style.width = `${percent}%`; bar.append(fill); usedMetric.append(bar);
-    }
-    $("dashboard-metrics").replaceChildren(
-        dashboardMetric("Documents", String(documents.length), () => { resetFilters(); setView("themes"); }),
-        dashboardMetric("Éléments de la frise", String(items.length), () => { resetFilters(); setView("timeline"); }),
-        dashboardMetric("Favoris", String(documents.filter((item) => isFavorite(item)).length), () => { resetFilters(); favoriteFilter.value = "favorites"; render(); setView("themes"); }),
-        dashboardMetric("À compléter", String(incomplete.length)),
-        usedMetric,
-        dashboardMetric("Espace restant", remaining === null ? "Indisponible" : formatMegabytes(remaining))
-    );
-    const deadlines = items.filter((item) => item.type === "deadline" && !isDone(item) && parseTimelineDate(item))
-        .filter((item) => { const days = daysUntil(timelineDate(item)); return days !== null && days >= 0 && days <= 30; })
-        .sort((a, b) => timelineDate(a).localeCompare(timelineDate(b)));
-    renderDashboardList($("dashboard-deadlines"), deadlines, "Aucune échéance dans les 30 prochains jours.", (item) => { const days = daysUntil(timelineDate(item)); return `${days === 0 ? "Aujourd’hui" : days === 1 ? "Demain" : `Dans ${days} jours`} · ${dateLabel(timelineDate(item))}`; }, openReadModal);
-    const upcoming = documents.filter((item) => { const days = daysUntil(expirationDate(item)); return days !== null && days >= 0 && days <= 30; })
-        .sort((a, b) => expirationDate(a).localeCompare(expirationDate(b)));
-    renderDashboardList($("dashboard-expirations"), upcoming, "Aucun document n’expire dans les 30 prochains jours.", (item) => `${expirationLabel(item)} · ${dateLabel(expirationDate(item))}`, openReadModal);
-    const recent = [...documents].sort((a, b) => String(b.publishedAt || b.date || "").localeCompare(String(a.publishedAt || a.date || ""))).slice(0, 5);
-    renderDashboardList($("dashboard-recent"), recent, "Aucun document pour le moment.", (item) => `Document du ${dateLabel(item.date)} · ajouté le ${dateLabel(String(item.publishedAt || item.date || "").slice(0, 10))}`, openReadModal);
-    const overdue = overdueDeadlines(items.filter((item) => item.type === "deadline" && !isDone(item)), localDateValue(new Date()), timelineDate);
-    renderDashboardList($("dashboard-overdue"), overdue, "Aucune échéance dépassée ces 30 derniers jours.", (item) => `En retard de ${item.daysLate} jour${item.daysLate > 1 ? "s" : ""} · ${dateLabel(timelineDate(item))}`, null);
-    renderDashboardList($("dashboard-themes"), themeCounts(documents).map((entry) => ({ type: "document", title: entry.title, count: entry.count })), "Aucun document pour le moment.", (entry) => `${entry.count} document${entry.count > 1 ? "s" : ""}`, null);
-    renderDashboardList($("dashboard-largest"), largestFiles(documents), "Aucun fichier enregistré.", (item) => formatMegabytes(item.fileSize), openReadModal);
-    renderDashboardList($("dashboard-incomplete"), incomplete.slice(0, 8), "Tous les documents sont complets.", (item) => `Sans ${documentGaps(item).join(", ")}`, openReadModal);
-}
-
 function createEmpty(message) { const el = document.createElement("p"); el.className = "empty-state"; el.textContent = message; return el; }
 function sortByDate(a, b) { return new Date(a.date) - new Date(b.date); }
 
@@ -1537,21 +1061,6 @@ function sortDocuments(documents) {
     };
     return withPinnedFirst([...documents].sort(comparators[sortControl.value] || comparators["date-desc"]));
 }
-
-function timelineDate(item) { return item.timelineDate || item.date; }
-function timelineTitle(item) { return item.timelineTitle || item.title; }
-function timelineBaseContent(item) { return item.type === "document" ? (item.summary || "") : (item.description || ""); }
-function timelineContent(item) { return item.timelineContent || timelineBaseContent(item); }
-function parseTimelineDate(item) {
-    const value = timelineDate(item);
-    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-    const [year, month, day] = value.split("-").map(Number);
-    const date = new Date(`${value}T12:00:00`);
-    return Number.isNaN(date.getTime()) || date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day ? null : date;
-}
-function sortTimelineByDate(a, b) { return (parseTimelineDate(a)?.getTime() ?? Infinity) - (parseTimelineDate(b)?.getTime() ?? Infinity); }
-
-
 
 function createDocumentCard(item) {
     const card = document.createElement("article");
@@ -1667,136 +1176,6 @@ function createActions(item) {
     remove.addEventListener("click", (event) => { event.stopPropagation(); removeItem(item); });
     actions.append(edit, remove); return actions;
 }
-
-function createTimelineEntry(item) {
-    const card = document.createElement("article");
-    card.className = `timeline-entry${item.type === "deadline" ? " deadline" : " document"}`;
-    const markerColor = item.type === "deadline" ? item.timelineColor || item.color || "" : "";
-    if (markerColor) card.style.setProperty("--marker-color", markerColor);
-    const open = document.createElement("button");
-    open.type = "button";
-    open.className = "timeline-entry-open";
-    open.setAttribute("aria-label", `${isAdmin() ? "Personnaliser" : "Ouvrir"} ${item.type === "deadline" ? "l’événement" : "le document"} ${timelineTitle(item) || "sans titre"}${parseTimelineDate(item) ? `, ${dateLabel(timelineDate(item))}` : ""}`);
-    const activate = () => (isAdmin() ? openTimelineForm(item) : openReadModal(item));
-    open.addEventListener("click", activate);
-    card.addEventListener("click", (event) => { if (!suppressTimelineClick && !event.target.closest("button, a, input, select, textarea")) activate(); });
-    const marker = document.createElement("span"); marker.className = "timeline-entry-marker"; marker.setAttribute("aria-hidden", "true");
-    const kind = document.createElement("span"); kind.className = "timeline-kind"; kind.textContent = item.type === "deadline" ? "Échéance indépendante" : "Document";
-    const title = document.createElement("strong"); title.className = "timeline-entry-title"; title.textContent = timelineTitle(item) || "Sans titre";
-    const time = document.createElement("time");
-    const date = parseTimelineDate(item);
-    if (date) { time.dateTime = timelineDate(item); time.textContent = dateLabel(timelineDate(item)); }
-    else time.textContent = "Date non renseignée";
-    open.append(marker, kind, title, time);
-    const contentValue = timelineContent(item);
-    if (contentValue) { const content = document.createElement("div"); content.className = "timeline-content"; renderMarkdownSummary(content, contentValue); card.append(content); }
-    if (item.type === "document" && item.theme) {
-        const metadata = document.createElement("span"); metadata.className = "timeline-document-meta";
-        metadata.textContent = displayTheme(item.theme);
-        card.append(metadata);
-    }
-    card.prepend(open);
-    return card;
-}
-
-function categoryLabel(item) { return item.type === "deadline" ? "Échéances" : displayTheme(item.theme) || "Sans thème"; }
-function categoryColor(item) {
-    if (item.timelineColor) return item.timelineColor;
-    if (item.type === "deadline") return item.color || "#f97316";
-    const palette = ["#4f46e5", "#0891b2", "#16a34a", "#d97706", "#db2777", "#7c3aed", "#0d9488", "#dc2626", "#2563eb", "#65a30d"];
-    let hash = 0;
-    for (const char of categoryLabel(item)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-    return palette[hash % palette.length];
-}
-
-function timelineViewState() {
-    const state = (timelineViewState.value ||= { userId: null, zoom: 100, grouping: "none", list: false });
-    const userId = currentUser?.id || null;
-    if (state.userId !== userId) {
-        state.userId = userId; state.zoom = 100; state.grouping = "none"; state.list = false;
-        try {
-            const stored = JSON.parse(localStorage.getItem(`padlet-timeline-view:${userId}`) || "{}");
-            if ([25, 50, 75, 100, 125].includes(stored.zoom)) state.zoom = stored.zoom;
-            if (["none", "month", "year", "theocratic"].includes(stored.grouping)) state.grouping = stored.grouping;
-            state.list = stored.list === true;
-        } catch { /* préférences illisibles : valeurs par défaut */ }
-    }
-    $("timeline-zoom").value = String(state.zoom); $("timeline-grouping").value = state.grouping; $("timeline-list").checked = state.list;
-    return state;
-}
-function updateTimelineView(changes) {
-    const state = Object.assign(timelineViewState(), changes);
-    try { if (state.userId) localStorage.setItem(`padlet-timeline-view:${state.userId}`, JSON.stringify({ zoom: state.zoom, grouping: state.grouping, list: state.list })); } catch { /* stockage indisponible */ }
-    renderTimeline();
-}
-function renderTimeline() {
-    timelineContainer.replaceChildren();
-    timelineNav = null;
-    const view = timelineViewState();
-    const column = { 25: 96, 50: 150, 75: 200, 100: 250, 125: 310 }[view.zoom] || 250;
-    const dated = [], undated = [];
-    filteredItems().forEach((item) => (parseTimelineDate(item) ? dated : undated).push(item));
-    dated.sort(sortTimelineByDate);
-    if (!dated.length && !undated.length) {
-        const hasCriteria = Boolean(searchInput.value.trim() || themeFilter.value || tagFilter.value || collectionFilter.value || favoriteFilter.value);
-        timelineContainer.append(createEmpty(hasCriteria ? "Aucun élément ne correspond à vos critères. Réinitialisez les filtres pour tout afficher." : "Votre frise apparaîtra ici."));
-        return;
-    }
-    timelineNav = null;
-    if (dated.length && view.list) {
-        timelineContainer.append(createTimelineList(dated, view.grouping));
-        timelineNav = { mode: "list", dates: dated.map(timelineDate), starts: [], column, index: Math.max(0, indexForDate(dated.map(timelineDate), localDateValue(new Date()))) };
-    } else if (dated.length) {
-        const track = document.createElement("div"); track.className = `tl-track tl-zoom-${view.zoom}`; track.style.setProperty("--tl-col", `${column}px`);
-        const colors = new Map(), groups = [];
-        dated.forEach((item, index) => {
-            const color = categoryColor(item), above = index % 2 === 0, label = categoryLabel(item);
-            if (!colors.has(label)) colors.set(label, color);
-            const card = createTimelineEntry(item); card.style.setProperty("--marker-color", color);
-            const slot = document.createElement("div"); slot.className = `tl-slot ${above ? "above" : "below"}`;
-            slot.style.gridColumn = String(index + 1); slot.style.gridRow = above ? "1" : "3"; slot.append(card);
-            const dot = document.createElement("div"); dot.className = "tl-dot";
-            dot.style.gridColumn = String(index + 1); dot.style.gridRow = "2"; dot.style.setProperty("--marker-color", color);
-            track.append(slot, dot);
-            const group = timelineGroup(timelineDate(item), view.grouping);
-            if (group) { const last = groups[groups.length - 1]; if (last && last.key === group.key) last.count += 1; else groups.push({ ...group, start: index, count: 1 }); }
-        });
-        groups.forEach((group, index) => {
-            if (index > 0) { const separator = document.createElement("div"); separator.className = "tl-sep"; separator.setAttribute("aria-hidden", "true"); separator.style.gridColumn = String(group.start + 1); separator.style.gridRow = "1 / span 4"; track.append(separator); }
-            const heading = document.createElement("h3"); heading.className = "tl-group-label"; heading.textContent = `${group.label} (${group.count})`;
-            heading.style.gridColumn = `${group.start + 1} / span ${group.count}`; heading.style.gridRow = "4"; track.append(heading);
-        });
-        const legend = document.createElement("ul"); legend.className = "tl-legend"; legend.setAttribute("aria-label", "Légende des couleurs");
-        colors.forEach((color, label) => {
-            const li = document.createElement("li"); li.style.setProperty("--c", color); li.textContent = label;
-            const option = [...themeFilter.options].find((entry) => entry.value && entry.textContent === label);
-            if (option) {
-                li.tabIndex = 0; li.setAttribute("role", "button"); li.title = `Filtrer sur le thème « ${label} »`; li.style.cursor = "pointer";
-                const apply = () => { themeFilter.value = option.value; render(); setStatus(`Filtre appliqué : thème « ${label} ». « Tout afficher » le retire.`); };
-                li.addEventListener("click", apply); li.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); apply(); } });
-            }
-            legend.append(li);
-        });
-        timelineContainer.append(track, legend);
-        const today = localDateValue(new Date());
-        let next = dated.findIndex((item) => timelineDate(item) >= today);
-        if (next < 0) next = dated.length - 1;
-        timelineScroll.scrollLeft = centerScroll(next, column, timelineScroll.clientWidth);
-        timelineNav = { mode: "track", dates: dated.map(timelineDate), starts: groups.map((group) => group.start), column, index: next };
-    }
-    renderUndatedItems(undated);
-}
-
-function renderUndatedItems(items) {
-    if (!items.length) return;
-    const section = document.createElement("section"); section.className = "timeline-undated";
-    const heading = document.createElement("h2"); heading.textContent = `Dates non fiables ou absentes (${items.length})`;
-    const list = document.createElement("div"); list.className = "timeline-group-items";
-    items.forEach((item) => list.append(createTimelineEntry(item)));
-    section.append(heading, list); timelineContainer.append(section);
-}
-
-
 
 function formSnapshot(form) {
     return JSON.stringify([...form.elements].map((control) => ({
@@ -2141,67 +1520,6 @@ function setDisplayMode(mode) {
     renderThemes();
 }
 
-async function callAdminUsers(action, payload = {}) {
-    if (!requireAdmin()) throw new Error("Accès administrateur requis.");
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError || !session || session.user.id !== currentUser?.id) throw new Error("Session Supabase invalide. Reconnectez-vous.");
-    const { data, error } = await supabase.functions.invoke("admin-users", { body: { action, ...payload }, headers: { Authorization: `Bearer ${session.access_token}` } });
-    if (action !== "list") await logActivity({ action: `user.${action}`, resourceType: "user", resourceId: typeof payload.id === "string" ? payload.id : "", result: error || data?.error ? "failure" : "success" });
-    if (error) {
-        // Le serveur répond 400 avec { error: "…" } : on lit ce message au lieu du texte générique de la bibliothèque.
-        let detail = "";
-        try { detail = (await error.context?.json?.())?.error || ""; } catch { /* corps illisible : message générique */ }
-        throw new Error(detail || error.message || "Erreur du serveur.");
-    }
-    if (data?.error) throw new Error(data.error);
-    return data;
-}
-
-function setAdminUsersStatus(message, isError = false) {
-    const element = $("admin-users-status");
-    element.textContent = message;
-    element.classList.toggle("error", isError);
-}
-
-async function renderAdminUsers() {
-    const list = $("admin-users-list");
-    list.replaceChildren(createEmpty("Chargement des utilisateurs…"));
-    try {
-        const { users = [] } = await callAdminUsers("list");
-        list.replaceChildren();
-        if (!users.length) { list.append(createEmpty("Aucun utilisateur.")); return; }
-        users.forEach((user) => {
-            const row = document.createElement("div"); row.className = "admin-user-row";
-            const username = document.createElement("strong"); username.textContent = user.username;
-            const role = document.createElement("select");
-            ["user", "admin"].forEach((value) => { const option = document.createElement("option"); option.value = value; option.textContent = value === "admin" ? "Administrateur" : "Utilisateur"; option.selected = user.role === value; role.append(option); });
-            const save = document.createElement("button"); save.type = "button"; save.textContent = "Rôle";
-            save.addEventListener("click", async () => {
-                try {
-                    await callAdminUsers("update", { id: user.id, role: role.value });
-                    setAdminUsersStatus(`Rôle de ${user.username} mis à jour.`);
-                    if (user.id === currentUser?.id) await signOutCurrentUser("Votre rôle a changé. Reconnectez-vous pour obtenir les nouvelles permissions.");
-                    else await renderAdminUsers();
-                } catch (error) { console.error(error); setAdminUsersStatus(`Impossible de modifier le rôle : ${error?.message || "erreur inconnue"}`, true); }
-            });
-            const reset = document.createElement("button"); reset.type = "button"; reset.textContent = "Mot de passe";
-            reset.addEventListener("click", async () => {
-                $("admin-reset-user-id").value = user.id;
-                $("admin-reset-password-title").textContent = `Nouveau mot de passe pour ${user.username}`;
-                $("admin-reset-password-form").classList.remove("hidden");
-                $("admin-reset-password").focus();
-            });
-            const remove = document.createElement("button"); remove.type = "button"; remove.className = "delete"; remove.textContent = "Supprimer"; remove.disabled = user.id === currentUser?.id;
-            remove.addEventListener("click", async () => {
-                if (!window.confirm(`Supprimer définitivement l’utilisateur « ${user.username} » ?`)) return;
-                try { await callAdminUsers("delete", { id: user.id }); setAdminUsersStatus(`Utilisateur ${user.username} supprimé.`); await renderAdminUsers(); }
-                catch (error) { console.error(error); setAdminUsersStatus(`Impossible de supprimer l’utilisateur : ${error?.message || "erreur inconnue"}`, true); }
-            });
-            row.append(username, role, save, reset, remove); list.append(row);
-        });
-    } catch (error) { console.error(error); list.replaceChildren(createEmpty("Impossible de charger les utilisateurs.")); setAdminUsersStatus(error instanceof Error ? error.message : "Impossible de charger les utilisateurs.", true); }
-}
-
 async function signOutCurrentUser(message = "Connectez-vous pour accéder au tableau.") {
     unsubscribeItems?.(); unsubscribeItems = null; items = []; trashItems = []; render();
     firebaseSessionUserId = null; firebaseSessionRole = null;
@@ -2240,61 +1558,8 @@ function setView(view) {
 
 btnTheme.addEventListener("click", () => setView("themes")); btnTimeline.addEventListener("click", () => setView("timeline")); btnDashboard.addEventListener("click", () => setView("dashboard")); btnSettings.addEventListener("click", () => setView("settings")); $("btn-add").addEventListener("click", () => openForm());
 
-
-$("setting-theme").addEventListener("change", () => { personalPreferences.theme = $("setting-theme").value; savePersonalPreferences(); applyAppearance(); });
-$("setting-accent").addEventListener("change", () => { personalPreferences.accent = $("setting-accent").value; savePersonalPreferences(); applyAppearance(); });
-$("reset-preferences").addEventListener("click", () => {
-    personalPreferences = { ...PERSONAL_PREFERENCE_DEFAULTS, timelineAnchor: localDateValue(new Date()) };
-    displayMode = "grid";
-    timelineAnchor = new Date();
-    try {
-        const key = personalPreferencesStorageKey(currentUser?.id);
-        if (key) localStorage.removeItem(key);
-        localStorage.removeItem(DISPLAY_MODE_KEY);
-        localPreferencesAvailable = true;
-    } catch { localPreferencesAvailable = false; }
-    applyAppearance();
-    render();
-    $("settings-status").textContent = localPreferencesAvailable
-        ? "Préférences réinitialisées. Documents, favoris et comptes conservés."
-        : "Valeurs par défaut appliquées pour cette session ; stockage local indisponible.";
-});
-$("export-document-metadata").addEventListener("click", exportDocumentMetadata);
-
 applyAppearance();
-$("btn-admin-users").addEventListener("click", async () => {
-    if (!requireAdmin()) return;
-    $("admin-users-modal").classList.remove("hidden"); setAdminUsersStatus(""); await renderAdminUsers();
-});
-$("close-admin-users").addEventListener("click", () => $("admin-users-modal").classList.add("hidden"));
-$("cancel-password-reset").addEventListener("click", () => { $("admin-reset-password-form").reset(); $("admin-reset-password-form").classList.add("hidden"); });
-$("admin-reset-password-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!requireAdmin()) return;
-    const form = event.currentTarget;
-    const passwordInput = $("admin-reset-password");
-    const password = passwordInput.value;
-    const id = $("admin-reset-user-id").value;
-    try {
-        await callAdminUsers("reset-password", { id, password });
-        setAdminUsersStatus("Mot de passe réinitialisé.");
-        form.reset(); form.classList.add("hidden");
-    } catch (error) {
-        setAdminUsersStatus(error instanceof Error ? error.message : "Impossible de réinitialiser le mot de passe.", true);
-        passwordInput.value = "";
-    }
-});
-$("admin-create-user-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!requireAdmin()) return;
-    const form = event.currentTarget;
-    const submit = $("admin-create-user-submit"); submit.disabled = true;
-    try {
-        await callAdminUsers("create", { username: normalizeUsername($("admin-new-username").value), password: $("admin-new-password").value, role: $("admin-new-role").value });
-        form.reset(); setAdminUsersStatus("Utilisateur créé."); await renderAdminUsers();
-    } catch (error) { console.error(error); setAdminUsersStatus(error instanceof Error ? error.message : "Impossible de créer l’utilisateur. Vérifiez l’identifiant et le mot de passe.", true); }
-    finally { submit.disabled = false; }
-});
+
 document.querySelectorAll('input[name="item-type"]').forEach((input) => input.addEventListener("change", toggleTypeFields));
 searchInput.addEventListener("input", render);
 clearSearchButton.addEventListener("click", () => { searchInput.value = ""; searchInput.focus(); render(); });
@@ -2353,38 +1618,6 @@ window.addEventListener("keydown", (event) => {
     }
 });
 
-timelineScroll.addEventListener("mousedown", (event) => {
-    if (event.button !== 0 || event.target.closest("button, a, input, select, textarea")) return;
-    timelineDragTarget = event.target.closest(".timeline-line-scroll") || timelineScroll;
-    dragStartX = event.pageX;
-    startScrollLeft = timelineDragTarget.scrollLeft;
-    isDragging = false;
-});
-window.addEventListener("mousemove", (event) => {
-    if (!timelineDragTarget) return;
-    const distance = event.pageX - dragStartX;
-    if (Math.abs(distance) > 4) {
-        isDragging = true;
-        timelineDragTarget.classList.add("dragging");
-        event.preventDefault();
-        timelineDragTarget.scrollLeft = startScrollLeft - distance;
-    }
-});
-window.addEventListener("mouseup", () => {
-    if (!timelineDragTarget) return;
-    timelineDragTarget.classList.remove("dragging");
-    if (isDragging) {
-        suppressTimelineClick = true;
-        window.setTimeout(() => { suppressTimelineClick = false; }, 50);
-    }
-    timelineDragTarget = null;
-    isDragging = false;
-});
-timelineScroll.addEventListener("click", (event) => {
-    if (!suppressTimelineClick || !event.target.closest(".timeline-entry-open, .timeline-edit")) return;
-    event.preventDefault(); event.stopImmediatePropagation();
-}, true);
-
 function itemOrExistingPublishedAt(id) { return items.find((item) => item.id === id)?.publishedAt || new Date().toISOString(); }
 
 if (supabase) {
@@ -2441,242 +1674,6 @@ document.addEventListener("keydown", (event) => {
     if (!modal.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
     else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-});
-
-// --- Sauvegarde complète et restauration (modules/backup.mjs) ---
-async function readStorageFile(path, item) {
-    if (String(path).startsWith("padlet-files/")) {
-        let url;
-        try { url = new URL(item?.fileUrl || ""); } catch { throw new Error("Fichier hérité de Firebase Storage sans URL lisible."); }
-        if (!new Set(["firebasestorage.googleapis.com", "storage.googleapis.com"]).has(url.hostname)) throw new Error("URL de fichier hérité non autorisée pour la sauvegarde.");
-        const response = await fetch(url.href);
-        if (!response.ok) throw new Error(`Téléchargement du fichier hérité impossible (HTTP ${response.status}).`);
-        if (!new Set(["firebasestorage.googleapis.com", "storage.googleapis.com"]).has(new URL(response.url).hostname)) throw new Error("Le fichier hérité a redirigé vers un domaine non autorisé.");
-        return new Uint8Array(await response.arrayBuffer());
-    }
-    const { data, error } = await supabase.storage.from("documents").download(path);
-    if (error) throw error;
-    return new Uint8Array(await data.arrayBuffer());
-}
-$("backup-create").addEventListener("click", async () => {
-    if (!requireAdmin() || !supabase) return;
-    const button = $("backup-create"), status = $("backup-create-status");
-    button.disabled = true; status.textContent = "Préparation de la sauvegarde…";
-    try {
-        await refreshAdminFirestoreSession();
-        const { blob, manifest, problems } = await buildBackup({ items: [...items, ...trashItems], readFile: readStorageFile, onProgress: ({ done, total, label }) => { status.textContent = `Sauvegarde ${done + 1}/${total} : ${label}`; } });
-        const url = URL.createObjectURL(blob), link = document.createElement("a");
-        link.href = url; link.download = `padlet-backup-v1-${new Date().toISOString().slice(0, 10)}.zip`; link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-        const { counts } = manifest;
-        logActivity({ action: "backup.create", resourceType: "backup", result: problems.length ? "failure" : "success", count: counts.items });
-        status.textContent = `Archive créée : ${counts.items} fiche(s), ${counts.files} fichier(s), ${formatMegabytes(counts.bytes)}.` + (problems.length ? ` ATTENTION, sauvegarde incomplète : ${problems.length} fichier(s) non sauvegardé(s) (${problems.slice(0, 3).map((p) => p.title || p.id).join(", ")}…).` : "");
-    } catch (error) { console.error(error); status.textContent = `Échec de la sauvegarde : ${error.message || "erreur inconnue"}`; }
-    finally { button.disabled = false; }
-});
-let pendingRestore = null;
-function restorePlan() { return planRestore({ items: pendingRestore.items, report: pendingRestore.report, existingIds: new Set([...items, ...trashItems].map((entry) => entry.id)), mode: $("restore-mode").value }); }
-function renderRestorePreview() {
-    const preview = $("restore-preview"), run = $("restore-run");
-    if (!pendingRestore) { preview.textContent = ""; run.disabled = true; return; }
-    const plan = restorePlan(), count = (action) => plan.filter((step) => step.action === action).length;
-    const blocked = plan.filter((step) => step.action === "blocked");
-    preview.textContent = `Archive du ${dateLabel(String(pendingRestore.manifest.createdAt).slice(0, 10))} : ${plan.length} fiche(s). À créer : ${count("create")} · Copies : ${count("copy")} · Déjà présentes (ignorées) : ${count("skip")} · Bloquées : ${blocked.length}.` + blocked.slice(0, 5).map((step) => ` [${step.item?.title || step.item?.id} : ${step.reason}]`).join("");
-    run.disabled = count("create") + count("copy") === 0;
-}
-$("restore-file").addEventListener("change", async () => {
-    pendingRestore = null; $("restore-result").textContent = ""; const file = $("restore-file").files[0];
-    if (file && requireAdmin()) {
-        try {
-            if (file.size > MAX_BACKUP_ARCHIVE_BYTES) throw new Error("Archive trop volumineuse pour le navigateur (limite 512 Mio).");
-            $("restore-preview").textContent = "Vérification complète de l’archive…";
-            pendingRestore = await parseBackup(new Uint8Array(await file.arrayBuffer()));
-        }
-        catch (error) { $("restore-preview").textContent = `Archive refusée : ${error.message}`; $("restore-run").disabled = true; return; }
-    }
-    renderRestorePreview();
-});
-$("restore-mode").addEventListener("change", renderRestorePreview);
-$("restore-run").addEventListener("click", async () => {
-    if (!pendingRestore || !requireAdmin() || !supabase) return;
-    const plan = restorePlan(), todo = plan.filter((step) => step.action === "create" || step.action === "copy").length;
-    if (!window.confirm(`Restaurer ${todo} fiche(s) ? Aucune donnée existante ne sera modifiée ni supprimée.`)) return;
-    const status = $("restore-result"); $("restore-run").disabled = true;
-    try {
-        await refreshAdminFirestoreSession();
-        const report = await executeRestore({
-            plan, files: pendingRestore.files, makePath: createStorageFilePath, newId: () => crypto.randomUUID(),
-            onProgress: ({ done, total, label }) => { status.textContent = `Restauration ${done + 1}/${total} : ${label}`; },
-            upload: async (path, bytes, type) => {
-                const contentType = type || "application/octet-stream";
-                return uploadOrReuseFile({
-                    path, bytes,
-                    upload: async (target, data) => {
-                        const { error } = await supabase.storage.from("documents").upload(target, new Blob([data], { type: contentType }), { contentType, upsert: false });
-                        if (error) throw error;
-                    },
-                    readExisting: async (target) => {
-                        const { data, error } = await supabase.storage.from("documents").download(target);
-                        if (error || !data) throw new Error(`Fichier déjà présent mais impossible à vérifier : ${error?.message || target}`);
-                        return new Uint8Array(await data.arrayBuffer());
-                    },
-                    alreadyExists: (error) => /already exists|duplicate/i.test(error?.message || "") || String(error?.statusCode) === "409"
-                });
-            },
-            saveItem: (id, item) => mergeItem(id, item)
-        });
-        status.textContent = `${report.failed.length ? "Restauration partielle" : "Restauration terminée"} : ${report.restored.length} restaurée(s), ${report.skipped.length} ignorée(s), ${report.failed.length} en échec.` + report.failed.slice(0, 5).map((f) => ` [${f.label} : ${f.reason}]`).join("") + (report.failed.length ? " Relancez en mode Fusion pour reprendre sans doublon." : "");
-        logActivity({ action: "backup.restore", resourceType: "backup", result: report.failed.length ? "failure" : "success", count: report.restored.length });
-        if (report.failed.length) { $("restore-mode").value = "merge"; renderRestorePreview(); }
-        else { pendingRestore = null; renderRestorePreview(); }
-        refreshStorageUsage();
-    } catch (error) { console.error(error); status.textContent = `Échec de la restauration : ${error.message || "erreur inconnue"}`; renderRestorePreview(); }
-});
-
-// --- Corbeille et cohérence (modules/trash.mjs, modules/reconcile.mjs) ---
-const isDue = (item) => { const left = trashDaysLeft(item); return left !== null && left <= 0; };
-function renderTrash() {
-    const list = $("trash-list");
-    list.replaceChildren();
-    if (!trashItems.length) { list.append(createEmpty("La corbeille est vide.")); $("trash-purge").disabled = true; return; }
-    [...trashItems].sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt))).forEach((item) => {
-        const left = trashDaysLeft(item), row = document.createElement("div"); row.className = "dashboard-list-item";
-        const title = document.createElement("strong"); title.textContent = item.type === "deadline" ? timelineTitle(item) || "Sans titre" : item.title || "Sans titre";
-        const info = document.createElement("small");
-        info.textContent = left === null ? "Date de suppression illisible : conservé" : left > 0 ? `Supprimé le ${dateLabel(String(item.deletedAt).slice(0, 10))} · suppression définitive possible dans ${left} jour${left > 1 ? "s" : ""}` : "Délai de 30 jours écoulé";
-        const restore = document.createElement("button"); restore.type = "button"; restore.textContent = "Restaurer";
-        restore.addEventListener("click", () => restoreFromTrash(item));
-        row.append(title, info, restore); list.append(row);
-    });
-    $("trash-purge").disabled = !trashItems.some(isDue);
-}
-async function restoreFromTrash(item) {
-    if (!requireAdmin()) return;
-    const status = $("trash-status");
-    try {
-        await refreshAdminFirestoreSession();
-        await mergeItem(item.id, { deletedAt: deleteField(), deletedBy: deleteField(), ...restoreChanges(item).set, sharedBeforeTrash: deleteField() });
-        await logActivity({ action: "document.restore", resourceType: item.type === "deadline" ? "deadline" : "document", resourceId: item.id, label: item.title });
-        status.textContent = `« ${item.title || "Élément"} » a été restauré.`;
-    } catch (error) { console.error(error); status.textContent = `Restauration impossible : ${error.message || "erreur inconnue"}`; }
-}
-$("trash-purge").addEventListener("click", async () => {
-    if (!requireAdmin()) return;
-    const due = trashItems.filter(isDue);
-    if (!due.length || !window.confirm(`Supprimer définitivement ${due.length} élément(s) dont le délai de 30 jours est écoulé ? Leurs fichiers seront supprimés et ne pourront pas être restaurés.`)) return;
-    const status = $("trash-status"); $("trash-purge").disabled = true; status.textContent = "Suppression en cours…";
-    const failures = []; let done = 0; const operationId = crypto.randomUUID();
-    try { await refreshAdminFirestoreSession(); } catch (error) { status.textContent = `Session Firebase indisponible : ${error.message || "erreur inconnue"}`; return; }
-    for (const item of due) {
-        try {
-            await deleteDocumentAndFile(item, {
-                // Un fichier encore référencé par une autre fiche n'est jamais supprimé.
-                removeFile: async (filePath) => ([...items, ...trashItems].some((other) => other.id !== item.id && other.filePath === filePath) ? false : removeSupabaseFile(filePath, true)),
-                deleteMetadata: () => deleteDoc(doc(db, "padletItems", item.id))
-            });
-            done += 1;
-            await logActivity({ action: "document.purge", resourceType: item.type === "deadline" ? "deadline" : "document", resourceId: item.id, label: item.title, operationId });
-        } catch (error) { console.error(error); failures.push(item.title || item.id); await logActivity({ action: "document.purge", resourceType: item.type === "deadline" ? "deadline" : "document", resourceId: item.id, result: "failure", operationId }); }
-    }
-    status.textContent = `${done} élément(s) supprimé(s) définitivement.` + (failures.length ? ` Échec pour : ${failures.join(", ")}. Relancez pour réessayer (l’opération est reprenable).` : "");
-    refreshStorageUsage();
-});
-async function listObjectPaths(path = "") {
-    const out = []; let offset = 0;
-    while (true) {
-        const { data, error } = await supabase.storage.from("documents").list(path, { limit: 1000, offset });
-        if (error) throw error;
-        for (const entry of data) {
-            const full = path ? `${path}/${entry.name}` : entry.name;
-            if (entry.id) out.push({ path: full, size: Number(entry.metadata?.size || 0), createdAt: entry.created_at || entry.updated_at });
-            else out.push(...await listObjectPaths(full));
-        }
-        if (data.length < 1000) break;
-        offset += data.length;
-    }
-    return out;
-}
-$("reconcile-run").addEventListener("click", async () => {
-    if (!requireAdmin() || !supabase) return;
-    const button = $("reconcile-run"), out = $("reconcile-report"); button.disabled = true; out.textContent = "Analyse en cours…";
-    try {
-        const report = reconcile({ items: [...items, ...trashItems], objects: await listObjectPaths() });
-        const sections = [
-            ["Fiches dont le fichier est introuvable", report.missingFile, (e) => `${e.title || e.id}${e.trashed ? " (corbeille)" : ""} — ${e.filePath}`],
-            ["Fichiers sans fiche (plus de 24 h)", report.orphanFiles, (e) => `${e.path} (${formatMegabytes(e.size)})`],
-            ["Fichiers sans fiche, récents (envoi peut-être en cours)", report.recentUnreferenced, (e) => e.path],
-            ["Fichier partagé par plusieurs fiches", report.duplicatePath, (e) => `${e.filePath} — ${e.ids.join(", ")}`],
-            ["Chemins de fichier invalides", report.invalidPath, (e) => `${e.title || e.id} — ${e.filePath}`],
-            ["Anciens fichiers Firebase Storage (non vérifiables ici)", report.legacyRefs, (e) => e.title || e.id]
-        ].filter(([, entries]) => entries.length);
-        logActivity({ action: "reconcile.run", resourceType: "storage", count: sections.reduce((n, [, entries]) => n + entries.length, 0) });
-        out.replaceChildren();
-        const summary = document.createElement("p"); summary.textContent = sections.length ? "Analyse terminée (lecture seule, rien n’a été modifié) :" : "Aucune incohérence détectée."; out.append(summary);
-        sections.forEach(([label, entries, describe]) => {
-            const heading = document.createElement("h4"); heading.textContent = `${label} : ${entries.length}`;
-            const list = document.createElement("ul");
-            entries.slice(0, 10).forEach((entry) => { const li = document.createElement("li"); li.textContent = describe(entry); list.append(li); });
-            if (entries.length > 10) { const li = document.createElement("li"); li.textContent = `… et ${entries.length - 10} autre(s)`; list.append(li); }
-            out.append(heading, list);
-        });
-    } catch (error) { console.error(error); out.textContent = `Analyse impossible : ${error.message || "erreur inconnue"}`; }
-    finally { button.disabled = false; }
-});
-
-// --- Journal d'activité (modules/activity.mjs) : écriture au mieux, sans jamais bloquer l'opération principale ---
-async function logActivity(event) {
-    if (!isAdmin() || !currentUser?.id) return;
-    try {
-        await addDoc(collection(db, "activityLog"), { ...buildActivityEvent(event, currentUser.id), at: serverTimestamp(), expireAt: Timestamp.fromDate(new Date(Date.now() + ACTIVITY_RETENTION_DAYS * 86400000)) });
-    } catch (error) { console.warn("Journal d’activité indisponible (règles Firestore non publiées ?).", error?.code || error); }
-}
-let activityEntries = [];
-function filteredActivity() {
-    const needle = normalizeSearchText($("activity-filter").value).trim();
-    return needle ? activityEntries.filter((e) => normalizeSearchText(`${e.action} ${e.label || ""} ${e.resourceId || ""} ${e.resourceType || ""} ${e.result || ""}`).includes(needle)) : activityEntries;
-}
-function renderActivity() {
-    const list = $("activity-list"), entries = filteredActivity();
-    list.replaceChildren();
-    if (!entries.length) { list.append(createEmpty(activityEntries.length ? "Aucun événement ne correspond au filtre." : "Aucun événement enregistré.")); return; }
-    entries.forEach((e) => {
-        const row = document.createElement("div"); row.className = "dashboard-list-item";
-        const title = document.createElement("strong"); title.textContent = `${e.action}${e.result === "failure" ? " (échec)" : ""}`;
-        const info = document.createElement("small");
-        info.textContent = `${e.atText || "?"} · ${e.label || e.resourceId || e.resourceType}${Number.isInteger(e.count) ? ` · ${e.count}` : ""} · par ${String(e.userId).slice(0, 8)}${e.source === "server" ? " · enregistré par le serveur" : ""}`;
-        row.append(title, info); list.append(row);
-    });
-}
-function downloadFile(name, content, type) {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([content], { type })); link.download = name;
-    document.body.append(link); link.click(); link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-$("activity-filter").addEventListener("input", renderActivity);
-$("activity-export").addEventListener("click", () => {
-    if (!requireAdmin()) return;
-    const entries = filteredActivity();
-    if (!entries.length) { setStatus("Chargez d’abord le journal : rien à exporter.", true); return; }
-    downloadFile(`padlet-journal-${localDateValue(new Date())}.csv`, toCsv(entries, ACTIVITY_COLUMNS), "text/csv;charset=utf-8");
-    setStatus(`${entries.length} événement(s) exporté(s).`);
-});
-$("activity-load").addEventListener("click", async () => {
-    if (!requireAdmin()) return;
-    const list = $("activity-list"), purge = $("purge-status"), button = $("activity-load");
-    button.disabled = true; list.textContent = "Chargement…";
-    try {
-        await refreshAdminFirestoreSession();
-        const snapshot = await getDocs(query(collection(db, "activityLog"), orderBy("at", "desc"), limit(50)));
-        activityEntries = snapshot.docs.map((entry) => { const data = entry.data(); return { ...data, atText: data.at?.toDate ? data.at.toDate().toLocaleString("fr-FR") : "" }; });
-        renderActivity();
-        const status = await getDoc(doc(db, "system", "lastPurge")).catch(() => null);
-        const p = status?.exists() ? status.data() : null;
-        purge.textContent = p ? `Dernière purge planifiée : ${p.ranAt?.toDate ? p.ranAt.toDate().toLocaleString("fr-FR") : "date inconnue"} · ${p.deleted} supprimé(s) · ${p.skippedInconsistent} ignoré(s) pour échéance incohérente · ${p.failureCount} erreur(s) technique(s).` : "Aucun état de purge enregistré pour l’instant.";
-    } catch (error) {
-        console.error(error);
-        list.textContent = error?.code === "permission-denied" ? "Journal non activé : publiez les nouvelles règles Firestore (voir docs/JOURNAL-PURGE.md)." : `Chargement impossible : ${error.message || "erreur inconnue"}`;
-    } finally { button.disabled = false; }
 });
 
 // URL signées à durée limitée (1 h, renouvelées) : indispensable une fois le bucket passé en privé (docs/SECURITE.md).
@@ -2775,3 +1772,68 @@ $("pdf-index-run").addEventListener("click", async () => {
     } catch (error) { console.error(error); status.textContent = `Indexation interrompue : ${error.message || "erreur inconnue"}`; }
     finally { button.disabled = false; pdfIndexRunning = false; }
 });
+
+// --- Écrans extraits dans ui/ : ils reçoivent les fonctions communes et l'état partagé (lecture et écriture) par ce contexte.
+const uiContext = {
+    applyAppearance,
+    closeGuide,
+    createEmpty,
+    createStorageFilePath,
+    displayTheme,
+    documentItems,
+    expirationDate,
+    expirationLabel,
+    filteredItems,
+    formatMegabytes,
+    isAdmin,
+    isFavorite,
+    localDateValue,
+    mergeItem,
+    normalizeSearchText,
+    openReadModal,
+    openTimelineForm,
+    parseTimelineDate,
+    refreshAdminFirestoreSession,
+    refreshStorageUsage,
+    removeSupabaseFile,
+    render,
+    renderMarkdownSummary,
+    requireAdmin,
+    resetFilters,
+    savePersonalPreferences,
+    setAccountMenu,
+    setStatus,
+    setView,
+    signOutCurrentUser,
+    sortDocuments,
+    timelineDate,
+    timelineTitle,
+    updateReminders,
+    get DISPLAY_MODE_KEY() { return DISPLAY_MODE_KEY; },
+    get PERSONAL_PREFERENCE_DEFAULTS() { return PERSONAL_PREFERENCE_DEFAULTS; },
+    get STORAGE_LIMIT_BYTES() { return STORAGE_LIMIT_BYTES; },
+    get authGateway() { return authGateway; },
+    get backupNotice() { return backupNotice; }, set backupNotice(value) { backupNotice = value; },
+    get btnDashboard() { return btnDashboard; },
+    get btnTimeline() { return btnTimeline; },
+    get collectionFilter() { return collectionFilter; },
+    get currentProfile() { return currentProfile; }, set currentProfile(value) { currentProfile = value; },
+    get currentUser() { return currentUser; }, set currentUser(value) { currentUser = value; },
+    get db() { return db; },
+    get displayMode() { return displayMode; }, set displayMode(value) { displayMode = value; },
+    get favoriteFilter() { return favoriteFilter; },
+    get isPdfItem() { return isPdfItem; },
+    get items() { return items; }, set items(value) { items = value; },
+    get localPreferencesAvailable() { return localPreferencesAvailable; }, set localPreferencesAvailable(value) { localPreferencesAvailable = value; },
+    get personalPreferences() { return personalPreferences; }, set personalPreferences(value) { personalPreferences = value; },
+    get searchInput() { return searchInput; },
+    get storageUsedBytes() { return storageUsedBytes; }, set storageUsedBytes(value) { storageUsedBytes = value; },
+    get supabase() { return supabase; },
+    get tagFilter() { return tagFilter; },
+    get themeFilter() { return themeFilter; },
+    get timelineAnchor() { return timelineAnchor; }, set timelineAnchor(value) { timelineAnchor = value; },
+    get trashItems() { return trashItems; }, set trashItems(value) { trashItems = value; },
+};
+initTimeline(uiContext);
+initDashboard(uiContext);
+initSettings(uiContext);

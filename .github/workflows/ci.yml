@@ -19,5 +19,9 @@ jobs:
           node-version: 22
       - name: Contrôles (syntaxe, imports, secrets, versions épinglées)
         run: npm run check
+      - name: Noms non définis (ESLint)
+        run: |
+          npm install --no-save eslint@9 globals@15
+          npx eslint script.js ui modules supabase/functions/_shared
       - name: Tests unitaires
         run: npm test

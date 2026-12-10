@@ -15,7 +15,7 @@
 ## Ce qui n'est PAS fait (et pourquoi)
 - **Bucket encore public en production** : la migration `20261210000000_private_documents_bucket.sql` le rend privé (première étape, voir ci-dessous) mais elle n'est appliquée qu'à la main.
 - **Liste de types MIME côté serveur** : sans inventaire de vos fichiers existants, une liste risquerait de bloquer des envois légitimes. Faites d'abord l'inventaire (requête ci-dessous). Un contrôle de contenu serveur demanderait une Edge Function dédiée.
-- **CSP appliquée** : une CSP en balise `<meta>` ne peut pas fonctionner en mode « rapport seul » et peut bloquer la connexion si elle est trop stricte. Proposition à tester ci-dessous.
+- **CSP** : appliquée depuis la version « Non publié » (balise meta de `index.html`, voir docs/CSP.md). Pas de mode « rapport seul » possible : vérifier la console après déploiement.
 - **Règles Storage non testées** : les règles Firestore sont testées sur l’émulateur (`tests-rules/`, workflow « Règles Firestore ») ; les politiques Storage se vérifient à la main dans Supabase.
 
 ## Inventaire des fichiers existants (SQL Editor, lecture seule)
@@ -42,7 +42,7 @@ Procédure progressive à réaliser après implémentation et validation d'un se
 
 Retour arrière : rétablir d'abord la politique de lecture précédente si nécessaire, puis `update storage.buckets set public = true where id = 'documents';`. Les URL signées déjà distribuées expirent selon leur TTL. Ne supprimer aucun objet ni réécrire les chemins durant cette migration.
 
-## CSP proposée (non appliquée)
+## CSP proposée à l'origine (la version appliquée est dans index.html, voir docs/CSP.md)
 ```
 default-src 'self'; script-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net;
 style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://<projet>.supabase.co;

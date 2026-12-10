@@ -4,6 +4,10 @@ Les versions sont numérotées à partir de 0.7.0 (première version numérotée
 
 ## Non publié — Sécurité, CI et rendu
 
+- **Découpage de `script.js` par écran** : frise (`ui/timeline.mjs`), tableau de bord (`ui/dashboard.mjs`), paramètres et administration (`ui/settings.mjs`) ; `script.js` passe de 2 768 à ~1 840 lignes. Aucun changement de comportement voulu. Tests : contexte complet (`tests/ui-split.test.mjs`), ESLint « noms non définis » ajouté à la CI.
+- **Bug corrigé** : `isCivilDate` n'était pas importé dans `script.js` ; la revue des durées de conservation (Paramètres, administrateur) plantait dès qu'une fiche présentait une incohérence corrigible.
+- **CSP appliquée** (balise meta de `index.html`) ; le script anti-flash du thème passe dans `theme-init.js`. Retour arrière : supprimer la balise. Voir docs/CSP.md.
+
 - **Avis et notes privées réparés** : `firestore.rules` (règles en production) accepte maintenant les collections `feedback` et `adminNotes`, avec les mêmes contrôles que `firestore.rules.partage`. Seule différence restante entre les deux fichiers : la lecture des fiches limitée aux fiches partagées. **À publier à la main** dans Firebase → Firestore → Règles.
 - **Corbeille jamais partagée** : les deux fichiers de règles refusent une fiche à la fois en corbeille et `shared: true` (prérequis de l'étape 6 de docs/PARTAGE.md) ; pré-contrôle identique dans `modules/rules-check.mjs`. Test émulateur ajouté.
 - **Bucket privé préparé** : plus d'URL publique enregistrée à l'envoi ni à la restauration ; migration `20261210000000_private_documents_bucket.sql` à appliquer à la main après déploiement (docs/SECURITE.md).

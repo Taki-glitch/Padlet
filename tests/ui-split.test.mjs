@@ -7,10 +7,11 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const script = read("script.js");
 const contextBlock = script.slice(script.indexOf("const uiContext = {"), script.indexOf("};", script.indexOf("const uiContext = {")));
 const provided = new Set([...contextBlock.matchAll(/^\s+(?:get |set )?([A-Za-z_$][\w$]*)\b/gm)].map((m) => m[1]));
-const screens = readdirSync(new URL("../ui/", import.meta.url)).filter((name) => name.endsWith(".mjs") && name !== "dom.mjs");
+// Écran = module qui reçoit le contexte (« let ctx; ») ; dom.mjs et modal.mjs sont des utilitaires autonomes.
+const screens = readdirSync(new URL("../ui/", import.meta.url)).filter((name) => name.endsWith(".mjs") && /^let ctx;$/m.test(read(`ui/${name}`)));
 
-test("écrans : au moins frise, tableau de bord et paramètres, chacun initialisé par script.js", () => {
-  for (const name of ["timeline.mjs", "dashboard.mjs", "settings.mjs"]) assert.ok(screens.includes(name), name);
+test("écrans : documents, lecture, formulaires, PDF, frise, tableau de bord et paramètres, chacun initialisé par script.js", () => {
+  for (const name of ["timeline.mjs", "dashboard.mjs", "settings.mjs", "library.mjs", "read.mjs", "forms.mjs", "pdf.mjs"]) assert.ok(screens.includes(name), name);
   for (const name of screens) {
     const init = `init${name[0].toUpperCase()}${name.slice(1, -4)}`;
     assert.match(read(`ui/${name}`), new RegExp(`export function ${init}\\(context\\)`), `${name} : ${init} absent`);

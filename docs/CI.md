@@ -18,6 +18,9 @@ Les imports `https://`, `npm:` et les modules nus (Deno) ne sont pas traités co
 
 En cas d'échec, ouvrez l'onglet *Actions* de la pull request : le fichier, la ligne et l'import fautifs sont indiqués.
 
+## Test de fumée du site publié
+`.github/workflows/e2e-smoke.yml` s'exécute après chaque déploiement GitHub Pages réussi (et à la demande depuis l'onglet *Actions*). Il ouvre la page de connexion publiée dans Chromium et échoue sur une erreur JavaScript ou un blocage par la CSP. **Si ce test échoue juste après une fusion**, le site publié est cassé : faire un revert de la PR fautive (ou, pour la CSP, retirer la balise meta de `index.html`).
+
 ## Règles Firestore sur l'émulateur
 Le workflow `.github/workflows/rules-emulator.yml` exécute `tests-rules/` sur l'émulateur Firebase, sans donnée réelle, manuellement ou lors d'une pull request qui modifie les règles. Le rendre bloquant après un premier passage vert.
 

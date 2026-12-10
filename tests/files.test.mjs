@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkUpload, createUrlResolver } from "../modules/files.mjs";
+import { checkUpload, createUrlResolver, publicDocumentPath } from "../modules/files.mjs";
 
 const bytes = (...values) => new Uint8Array(values);
 test("envoi : taille, extension et signature du contenu", () => {
@@ -22,9 +22,21 @@ test("URL signée : cache, renouvellement, dédoublonnage, repli et anciens fich
   t = 3000 * 1000; assert.equal(await resolve(item), u1);             // encore valide : cache
   t = 3400 * 1000; assert.notEqual(await resolve(item), u1);          // proche de l'expiration : renouvelée
   fail = true; t = 99999 * 1000;
-  assert.equal(await resolve(item), "https://public/a/b.pdf");        // signature impossible : repli sur fileUrl
+  assert.equal(await resolve(item), "");                              // signature impossible : pas de repli sur une URL publique
   assert.equal(await resolve({ filePath: "padlet-files/x.pdf", fileUrl: "https://old" }), "https://old");
   assert.equal(await resolve({ fileUrl: "" }), "");
+});
+test("ancienne URL publique Supabase sans filePath : signée depuis son chemin", async () => {
+  const pub = "https://x.supabase.co/storage/v1/object/public/documents/abc/1-mon%20fichier.pdf";
+  assert.equal(publicDocumentPath(pub), "abc/1-mon fichier.pdf");
+  assert.equal(publicDocumentPath("https://firebasestorage.googleapis.com/v0/b/x/o/a.pdf"), "");
+  assert.equal(publicDocumentPath("pas une url"), "");
+  const errors = [];
+  const resolve = createUrlResolver({ sign: async (path) => `https://s/${path}`, onError: (e) => errors.push(e) });
+  assert.equal(await resolve({ fileUrl: pub }), "https://s/abc/1-mon fichier.pdf");
+  const failing = createUrlResolver({ sign: async () => { throw new Error("Object not found"); }, onError: (e, p) => errors.push(p) });
+  assert.equal(await failing({ fileUrl: pub }), "");
+  assert.deepEqual(errors, ["abc/1-mon fichier.pdf"]);
 });
 test("règles Firestore : écriture réservée aux admins avec validation des champs", () => {
   const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");

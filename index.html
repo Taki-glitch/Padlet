@@ -2,6 +2,8 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
+    <!-- Politique de sécurité du contenu (docs/CSP.md). Retour arrière : supprimer cette balise. Hôtes vérifiés par tests/csp.test.mjs. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://aqrodkkplivxkynqpyqq.supabase.co https://firebasestorage.googleapis.com; connect-src 'self' https://aqrodkkplivxkynqpyqq.supabase.co https://*.googleapis.com https://www.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; frame-src https://aqrodkkplivxkynqpyqq.supabase.co https://firebasestorage.googleapis.com https://padlet-assembly.firebaseapp.com blob:; worker-src 'self' blob:; font-src 'self' data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mon Mur de Documents – Padlet</title>
     <meta name="description" content="Padlet : centralisez, recherchez et organisez vos documents autour d’une frise chronologique.">
@@ -12,20 +14,7 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <script>
-        try {
-            for (const key of Object.keys(localStorage)) {
-                if (!key.startsWith("sb-") || !key.includes("-auth-token")) continue;
-                let session = JSON.parse(localStorage.getItem(key) || "null");
-                if (typeof session === "string" && session.startsWith("base64-")) session = JSON.parse(atob(session.slice(7)));
-                const userId = session?.user?.id || session?.currentSession?.user?.id;
-                if (!userId) continue;
-                const preferences = JSON.parse(localStorage.getItem(`padlet-personal-preferences:v1:${userId}`) || "{}");
-                document.body.dataset.theme = ["system", "light", "dark"].includes(preferences.theme) ? preferences.theme : "system";
-                break;
-            }
-        } catch { document.body.dataset.theme = "system"; }
-    </script>
+    <script src="theme-init.js"></script>
     <a class="skip-link" href="#main-content">Aller au contenu</a>
     <header>
         <div>

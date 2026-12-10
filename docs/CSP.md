@@ -1,6 +1,10 @@
-# Content Security Policy (CSP) — étude, **non appliquée**
+# Content Security Policy (CSP) — **appliquée** (balise meta de `index.html`)
 
-Une CSP posée sans test peut bloquer silencieusement la connexion ou les aperçus. GitHub Pages ne permet pas d'en-têtes HTTP : seule la balise `<meta http-equiv="Content-Security-Policy">` est possible (sans mode « rapport seul »). À essayer **dans une copie de test**, navigateur ouvert, avec la console visible.
+GitHub Pages ne permet pas d'en-têtes HTTP : seule la balise `<meta http-equiv="Content-Security-Policy">` est possible (sans mode « rapport seul »). La politique en vigueur est celle de `index.html` ; `tests/csp.test.mjs` vérifie qu'elle autorise chaque hôte importé par le code et le projet Supabase de `supabase-config.js`, et qu'aucun script en ligne ne subsiste (le script anti-flash du thème est dans `theme-init.js`).
+
+**Après chaque déploiement qui touche la CSP**, ouvrir le site avec la console et suivre la procédure de test ci-dessous. En cas de blocage (« Refused to … » dans la console) : **retour arrière immédiat** en supprimant la balise meta de `index.html` (une ligne), ou en ajoutant l'hôte manquant à la bonne directive.
+
+**Si le projet Supabase change** (`supabase-config.js`), mettre à jour son adresse dans la CSP (le test échoue sinon).
 
 ## Inventaire (relevé dans le code)
 | Besoin | Hôte |
@@ -16,7 +20,7 @@ Une CSP posée sans test peut bloquer silencieusement la connexion ou les aperç
 ## Obstacle connu
 `index.html` contient un **script en ligne** (anti-flash du thème). Une CSP stricte l'exige : soit un `sha256-…` de ce script dans `script-src`, soit le déplacer dans un fichier `.js`.
 
-## Politique de départ à essayer (copie de test)
+## Politique de départ (historique ; la version appliquée est dans index.html)
 ```
 default-src 'self';
 script-src 'self' https://www.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'sha256-<empreinte du script en ligne>';

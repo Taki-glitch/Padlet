@@ -1015,7 +1015,7 @@ const resolveFileUrl = createUrlResolver({ sign: async (path, ttl) => {
     const { data, error } = await supabase.storage.from("documents").createSignedUrl(path, ttl);
     if (error) throw error;
     return data?.signedUrl;
-} });
+}, onError: (error, path) => console.warn(`URL signée impossible pour « ${path} » :`, error?.message || error) });
 
 // --- Recherche dans le contenu des PDF (modules/pdftext.mjs) : extraction dans le navigateur, aucun service externe ---
 const isPdfItem = (item) => item.type === "document" && item.filePath && !String(item.filePath).startsWith("padlet-files/") && (item.fileType === "application/pdf" || /\.pdf$/i.test(item.fileName || ""));

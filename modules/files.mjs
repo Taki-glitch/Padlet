@@ -18,13 +18,27 @@ export function checkUpload({ name = "", size = 0 }, headBytes = new Uint8Array(
 
 export const isLegacyPath = (path) => String(path).startsWith("padlet-files/");
 
+// Chemin d'un objet du bucket « documents » extrait d'une ancienne URL publique Supabase
+// (…/storage/v1/object/public/documents/<chemin>), ou "" si l'URL n'en est pas une.
+export function publicDocumentPath(url) {
+    try {
+        const { pathname } = new URL(url);
+        const prefix = "/storage/v1/object/public/documents/";
+        return pathname.startsWith(prefix) ? decodeURIComponent(pathname.slice(prefix.length)) : "";
+    } catch { return ""; }
+}
+
 // Résout l'URL d'un fichier : URL signée à durée limitée (mise en cache, renouvelée avant expiration).
-// Les anciens fichiers Firebase ou une signature impossible retombent sur l'URL enregistrée (fileUrl).
-export function createUrlResolver({ sign, now = () => Date.now(), ttlSeconds = 3600, marginSeconds = 300 }) {
+// Les fiches sans filePath mais avec une ancienne URL publique Supabase sont signées depuis le chemin de cette URL.
+// Seuls les anciens fichiers Firebase retombent sur l'URL enregistrée (fileUrl) : une URL publique Supabase ne sert
+// jamais de repli, car elle répond « Bucket not found » dès que le bucket est privé. Signature impossible : "" (et onError).
+export function createUrlResolver({ sign, now = () => Date.now(), ttlSeconds = 3600, marginSeconds = 300, onError = () => {} }) {
     const cache = new Map(), pending = new Map();
     const resolve = (item) => {
-        const path = item?.filePath, fallback = item?.fileUrl || "";
-        if (!path || isLegacyPath(path)) return Promise.resolve(fallback);
+        const fileUrl = item?.fileUrl || "";
+        const path = item?.filePath || publicDocumentPath(fileUrl);
+        if (!path) return Promise.resolve(fileUrl);
+        if (isLegacyPath(path)) return Promise.resolve(fileUrl);
         const hit = cache.get(path);
         if (hit && hit.expires - now() > marginSeconds * 1000) return Promise.resolve(hit.url);
         if (pending.has(path)) return pending.get(path);
@@ -34,7 +48,7 @@ export function createUrlResolver({ sign, now = () => Date.now(), ttlSeconds = 3
                 if (!url) throw new Error("URL signée vide");
                 cache.set(path, { url, expires: now() + ttlSeconds * 1000 });
                 return url;
-            } catch { return fallback; } finally { pending.delete(path); }
+            } catch (error) { onError(error, path); return ""; } finally { pending.delete(path); }
         })();
         pending.set(path, promise);
         return promise;

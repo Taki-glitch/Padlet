@@ -4,6 +4,8 @@ Les versions sont numérotées à partir de 0.7.0 (première version numérotée
 
 ## Non publié — Sécurité, CI et rendu
 
+- **Fenêtre « Ajouter / Modifier un élément » repensée** : en-tête et boutons « Annuler » / « Enregistrer » toujours visibles (seuls les champs défilent), choix Document / Échéance en deux gros boutons, champs courts côte à côte sur ordinateur, cases à cocher en lignes cliquables sur toute la largeur, bouton de fichier stylé. Sur téléphone : fenêtre plein écran par le bas, boutons pleine largeur, zones tactiles de 44 px, pas de zoom automatique sur iPhone.
+
 - **Suite du découpage** : cartes des documents (`ui/library.mjs`), fenêtre de lecture (`ui/read.mjs`), formulaires (`ui/forms.mjs`), indexation PDF (`ui/pdf.mjs`) ; `script.js` descend à ~1 140 lignes (session, filtres, rendu commun, suppression, navigation).
 - **CSP** : les anciens fichiers Firebase servis par `storage.googleapis.com` étaient bloqués en aperçu (image, PDF) ; hôte ajouté, test associé (retour de relecture automatique sur la PR 42).
 - **Accessibilité** : à la fermeture de toute fenêtre, le focus clavier revient sur le bouton qui l'avait ouverte (`ui/modal.mjs`) ; piège de tabulation unique pour toutes les fenêtres (doublon de la fenêtre de lecture retiré).

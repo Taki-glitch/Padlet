@@ -221,6 +221,7 @@ export function initForms(context) {
     $("doc-date").addEventListener("change", updateExpirationPreview);
     $("doc-retention").addEventListener("change", updateExpirationPreview);
     $("close-form").addEventListener("click", () => closeFormIfConfirmed(ctx.formModal, ctx.docForm, ctx.docFormBaseline));
+    $("cancel-form").addEventListener("click", () => closeFormIfConfirmed(ctx.formModal, ctx.docForm, ctx.docFormBaseline));
     $("close-read").addEventListener("click", closeReadModal);
     $("close-timeline-form").addEventListener("click", () => closeFormIfConfirmed(ctx.timelineFormModal, ctx.timelineForm, ctx.timelineFormBaseline));
     $("cancel-timeline-form").addEventListener("click", () => closeFormIfConfirmed(ctx.timelineFormModal, ctx.timelineForm, ctx.timelineFormBaseline));

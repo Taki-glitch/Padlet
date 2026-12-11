@@ -208,6 +208,8 @@ function renderRecentlyViewed() {
 }
 
 function applyRoleUi() {
+    // Rôle exposé au CSS : les éléments « .admin-only » (stockage, suivi de saisie…) sont masqués aux utilisateurs.
+    document.body.dataset.role = isAdmin() ? "admin" : "user";
     $("btn-add").classList.toggle("hidden", !isAdmin());
     $("btn-admin-users").classList.toggle("hidden", !isAdmin());
     $("admin-backup-panel").classList.toggle("hidden", !isAdmin());
@@ -235,6 +237,7 @@ function setAuthenticatedUi(user, profile = null) {
     const roleLabel = profile?.role === "admin" ? "Administrateur" : "Utilisateur";
     $("auth-user").textContent = user ? username : ""; $("btn-account").title = user ? roleLabel : "";
     $("btn-account").classList.toggle("hidden", !user);
+    $("btn-help").classList.toggle("hidden", !user);
     $("btn-sign-out").classList.toggle("hidden", !user);
     $("auth-modal").classList.toggle("hidden", Boolean(user));
     applyRoleUi();
@@ -321,7 +324,8 @@ async function startFirestoreSession(session) {
             const availableIds = new Set(documentItems().map((item) => item.id));
             [...selectedDocumentIds].forEach((id) => { if (!availableIds.has(id)) selectedDocumentIds.delete(id); });
             render();
-            setStatus(`${items.length} élément${items.length > 1 ? "s" : ""} synchronisé${items.length > 1 ? "s" : ""}.`);
+            // Message technique utile aux administrateurs ; les utilisateurs n'ont rien à lire quand tout va bien.
+            setStatus(isAdmin() ? `${items.length} élément${items.length > 1 ? "s" : ""} synchronisé${items.length > 1 ? "s" : ""}.` : "");
             openFromHash();
             updatePdfIndexSummary();
             renderSavedSearches();
@@ -350,6 +354,7 @@ function maybeShowGuide() {
     openGuide();
 }
 $("btn-guide").addEventListener("click", () => { setAccountMenu(false); openGuide(); });
+$("btn-help").addEventListener("click", openGuide);
 $("close-guide").addEventListener("click", closeGuide);
 $("guide-ok").addEventListener("click", closeGuide);
 
@@ -534,7 +539,11 @@ function updateOrganizationControls() {
     const tags = organizationOptions(documents.flatMap((item) => formatTags(item.tags)));
     updateSelectOptions(themeFilter, themes);
     updateSelectOptions(tagFilter, tags);
-    updateSelectOptions(collectionFilter, organizationOptions(documents.flatMap((item) => formatTags(item.collections))));
+    const collections = organizationOptions(documents.flatMap((item) => formatTags(item.collections)));
+    updateSelectOptions(collectionFilter, collections);
+    // Un filtre sans aucun choix possible n'est qu'un menu vide de plus : on le masque.
+    tagFilter.closest(".filter-control").classList.toggle("hidden", !tags.length && !tagFilter.value);
+    collectionFilter.closest(".filter-control").classList.toggle("hidden", !collections.length && !collectionFilter.value);
     const themeList = $("existing-themes");
     themeList.replaceChildren(...themes.map(([, label]) => new Option(label, label)));
 }
@@ -751,7 +760,8 @@ function renderActiveFilters() {
     if (collectionFilter.value) criteria.push({ label: `Collection : ${collectionFilter.selectedOptions[0]?.textContent || collectionFilter.value}`, clear: () => { collectionFilter.value = ""; } });
     if (favoriteFilter.value) criteria.push({ label: "Favoris", clear: () => { favoriteFilter.value = ""; } });
     const selectedSort = sortControl.options[sortControl.selectedIndex];
-    criteria.push({ label: `Tri : ${selectedSort?.textContent || sortControl.value}`, clear: () => { sortControl.value = "date-desc"; } });
+    // Le tri par défaut n'est pas un critère : on ne l'affiche que s'il a été changé.
+    if (sortControl.value !== "date-desc") criteria.push({ label: `Tri : ${selectedSort?.textContent || sortControl.value}`, clear: () => { sortControl.value = "date-desc"; } });
     criteria.forEach(({ label, clear }) => {
         const chip = document.createElement("button");
         chip.type = "button";
@@ -910,6 +920,8 @@ function setView(view) {
     recentlyViewedSection.classList.toggle("hidden", selected !== "themes" || recentlyViewedList.childElementCount === 0);
 
     document.querySelector(".display-mode").classList.toggle("hidden", selected !== "themes");
+    // Recherche et filtres ne servent qu'aux documents et à la frise : masqués sur le tableau de bord et les paramètres.
+    $("main-content").dataset.view = selected;
     if (selected === "timeline") savePersonalPreferences();
     if (selected === "timeline" || staleViews.has(selected)) renderWhenVisible(selected);
 }

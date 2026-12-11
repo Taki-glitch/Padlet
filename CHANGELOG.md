@@ -4,6 +4,8 @@ Les versions sont numérotées à partir de 0.7.0 (première version numérotée
 
 ## Non publié — Sécurité, CI et rendu
 
+- **Site plus simple pour les utilisateurs non administrateurs** : bouton « ? Aide » visible en haut ; guide de bienvenue réécrit en 5 étapes simples (raccourcis clavier réservés au guide administrateur) ; indicateur de stockage, chiffres d'espace, « Fichiers les plus volumineux » et « Documents à compléter » masqués aux utilisateurs ; message technique « N éléments synchronisés » retiré pour eux ; message clair quand aucun document n'est encore partagé. Pour tous : le tri par défaut n'apparaît plus comme un filtre actif, filtres Tag/Collection masqués s'ils sont vides, « Recherches enregistrées » repliées, recherche et filtres masqués sur le tableau de bord et les paramètres (ils n'y servaient à rien), frise réduite à « Précédent / Aujourd'hui / Suivant » avec le reste sous « Plus d'options », « Échéance indépendante » devient « Échéance ».
+
 - **Fenêtre « Ajouter / Modifier un élément » repensée** : en-tête et boutons « Annuler » / « Enregistrer » toujours visibles (seuls les champs défilent), choix Document / Échéance en deux gros boutons, champs courts côte à côte sur ordinateur, cases à cocher en lignes cliquables sur toute la largeur, bouton de fichier stylé. Sur téléphone : fenêtre plein écran par le bas, boutons pleine largeur, zones tactiles de 44 px, pas de zoom automatique sur iPhone.
 
 - **Suite du découpage** : cartes des documents (`ui/library.mjs`), fenêtre de lecture (`ui/read.mjs`), formulaires (`ui/forms.mjs`), indexation PDF (`ui/pdf.mjs`) ; `script.js` descend à ~1 140 lignes (session, filtres, rendu commun, suppression, navigation).

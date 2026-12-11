@@ -259,52 +259,74 @@
     </div>
 
     <div id="form-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div class="modal-content form-content">
-            <button class="close-btn" id="close-form" type="button" aria-label="Fermer">&times;</button>
-            <h2 id="modal-title">Ajouter un élément</h2>
-            <form id="doc-form">
-                <input type="hidden" id="doc-id">
-                <input type="hidden" id="existing-file-url">
-                <input type="hidden" id="existing-file-path">
-                <input type="hidden" id="existing-file-name">
-                <input type="hidden" id="existing-file-type">
-                <fieldset class="type-choice">
-                    <legend>Type d'élément</legend>
-                    <label><input type="radio" name="item-type" value="document" checked> Document</label>
-                    <label><input type="radio" name="item-type" value="deadline"> Échéance</label>
-                </fieldset>
-                <label class="inline-check"><input type="checkbox" id="doc-shared"> Visible par les utilisateurs (sinon réservé aux administrateurs)</label>
-                <label class="inline-check"><input type="checkbox" id="doc-pinned"> Épingler en haut de la liste</label>
-                <label>Titre <input type="text" id="doc-title" placeholder="Ex. Compte-rendu de réunion" required></label>
-                <label><span id="doc-date-label">Date du document</span> <input type="date" id="doc-date" required></label>
-                <div id="document-fields">
-                    <label>Thème <input type="text" id="doc-theme" list="existing-themes" placeholder="Ex. Histoire, Code…"></label>
-                    <datalist id="existing-themes"></datalist>
-                    <label>Tags <input type="text" id="doc-tags" placeholder="Séparés par des virgules"></label>
-                    <label>Collections <input type="text" id="doc-collections" placeholder="Séparées par des virgules (ex. Préparation de cours, Archives)"></label>
-                    <label>Résumé <textarea id="doc-summary" placeholder="Résumé du document…" aria-describedby="summary-hint"></textarea></label>
-                    <small id="summary-hint">Vous pouvez utiliser Markdown : <strong>**gras**</strong>, <em>*italique*</em>, titres, listes et citations.</small>
-                    <label>Contenu ou lien <textarea id="doc-content" placeholder="Notes, contenu complet ou lien…"></textarea></label>
-                    <label>Fichier <input type="file" id="doc-file" aria-describedby="file-hint"></label>
-                    <small id="file-hint">Image, PDF ou tout autre fichier. Laissez vide pour conserver le fichier actuel.</small>
-                    <label>Durée de conservation
-                        <select id="doc-retention" aria-describedby="expiration-preview">
-                            <option value="">Aucune expiration</option>
-                            <option value="1">1 mois</option>
-                            <option value="3">3 mois</option>
-                            <option value="6">6 mois</option>
-                            <option value="12">1 an</option>
-                        </select>
-                    </label>
-                    <small id="expiration-preview">Ce document ne sera pas supprimé automatiquement.</small>
+        <div class="modal-content form-content item-form-content">
+            <div class="item-form-header">
+                <h2 id="modal-title">Ajouter un élément</h2>
+                <button class="close-btn" id="close-form" type="button" aria-label="Fermer">&times;</button>
+            </div>
+            <form id="doc-form" class="item-form">
+                <div class="item-form-body">
+                    <input type="hidden" id="doc-id">
+                    <input type="hidden" id="existing-file-url">
+                    <input type="hidden" id="existing-file-path">
+                    <input type="hidden" id="existing-file-name">
+                    <input type="hidden" id="existing-file-type">
+                    <fieldset class="type-choice segmented">
+                        <legend>Type d'élément</legend>
+                        <label><input type="radio" name="item-type" value="document" checked> <span>📄 Document</span></label>
+                        <label><input type="radio" name="item-type" value="deadline"> <span>⏰ Échéance</span></label>
+                    </fieldset>
+                    <div class="form-grid title-date">
+                        <label><span class="field-label">Titre</span> <input type="text" id="doc-title" placeholder="Ex. Compte-rendu de réunion" required></label>
+                        <label><span class="field-label" id="doc-date-label">Date du document</span> <input type="date" id="doc-date" required></label>
+                    </div>
+                    <div id="document-fields" class="form-section">
+                        <div class="form-grid">
+                            <label><span class="field-label">Thème</span> <input type="text" id="doc-theme" list="existing-themes" placeholder="Ex. Histoire, Code…"></label>
+                            <datalist id="existing-themes"></datalist>
+                            <label><span class="field-label">Tags</span> <input type="text" id="doc-tags" placeholder="Séparés par des virgules"></label>
+                            <label class="span-2"><span class="field-label">Collections</span> <input type="text" id="doc-collections" placeholder="Séparées par des virgules (ex. Préparation de cours, Archives)"></label>
+                        </div>
+                        <div class="field">
+                            <label><span class="field-label">Résumé</span> <textarea id="doc-summary" placeholder="Résumé du document…" aria-describedby="summary-hint"></textarea></label>
+                            <small id="summary-hint">Vous pouvez utiliser Markdown : <strong>**gras**</strong>, <em>*italique*</em>, titres, listes et citations.</small>
+                        </div>
+                        <label><span class="field-label">Contenu ou lien</span> <textarea id="doc-content" placeholder="Notes, contenu complet ou lien…"></textarea></label>
+                        <div class="field">
+                            <label class="file-field"><span class="field-label">Fichier</span> <input type="file" id="doc-file" aria-describedby="file-hint"></label>
+                            <small id="file-hint">Image, PDF ou tout autre fichier. Laissez vide pour conserver le fichier actuel.</small>
+                        </div>
+                        <div class="field">
+                            <label><span class="field-label">Durée de conservation</span>
+                                <select id="doc-retention" aria-describedby="expiration-preview">
+                                    <option value="">Aucune expiration</option>
+                                    <option value="1">1 mois</option>
+                                    <option value="3">3 mois</option>
+                                    <option value="6">6 mois</option>
+                                    <option value="12">1 an</option>
+                                </select>
+                            </label>
+                            <small id="expiration-preview">Ce document ne sera pas supprimé automatiquement.</small>
+                        </div>
+                    </div>
+                    <div id="deadline-fields" class="form-section hidden">
+                        <div class="form-grid">
+                            <label class="span-2"><span class="field-label">Description rapide</span> <input type="text" id="deadline-description" placeholder="Ex. Envoyer la version finale"></label>
+                            <label><span class="field-label">Répétition</span> <select id="deadline-recurrence"><option value="">Aucune</option><option value="week">Chaque semaine</option><option value="month">Chaque mois</option><option value="year">Chaque année</option></select></label>
+                            <label><span class="field-label">Répéter jusqu’au (facultatif)</span> <input type="date" id="deadline-until"></label>
+                            <label class="color-field"><span class="field-label">Couleur du jalon</span> <input type="color" id="deadline-color" value="#f97316"></label>
+                        </div>
+                    </div>
+                    <fieldset class="option-list">
+                        <legend>Options</legend>
+                        <label class="option-row"><input type="checkbox" id="doc-shared"> <span><strong>Visible par les utilisateurs</strong><small>Sinon réservé aux administrateurs</small></span></label>
+                        <label class="option-row"><input type="checkbox" id="doc-pinned"> <span><strong>Épingler en haut de la liste</strong><small>Reste affiché avant les autres éléments</small></span></label>
+                    </fieldset>
                 </div>
-                <div id="deadline-fields" class="hidden">
-                    <label>Couleur du jalon <input type="color" id="deadline-color" value="#f97316"></label>
-                    <label>Description rapide <input type="text" id="deadline-description" placeholder="Ex. Envoyer la version finale"></label>
-                    <label>Répétition <select id="deadline-recurrence"><option value="">Aucune</option><option value="week">Chaque semaine</option><option value="month">Chaque mois</option><option value="year">Chaque année</option></select></label>
-                    <label>Répéter jusqu’au (facultatif) <input type="date" id="deadline-until"></label>
+                <div class="item-form-footer form-actions">
+                    <button id="cancel-form" type="button">Annuler</button>
+                    <button id="submit-item" type="submit" class="btn-primary">Enregistrer</button>
                 </div>
-                <button id="submit-item" type="submit" class="btn-primary">Enregistrer</button>
             </form>
         </div>
     </div>

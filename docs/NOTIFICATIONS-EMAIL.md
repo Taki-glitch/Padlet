@@ -23,9 +23,9 @@ Le site ne peut pas envoyer d'e-mail lui-même et aucune clé ne doit être dans
    - `EMAIL_FROM` = `Padlet <ton-adresse-verifiee@exemple.fr>`
    - `EMAIL_TO` = la ou les adresses qui reçoivent le résumé, séparées par des virgules
    - (facultatif) `SITE_URL` si l'adresse du site change.
-   Les secrets Firebase et `SUPABASE_SERVICE_ROLE_KEY` existent déjà (utilisés par la purge).
+   Les secrets Firebase et `CRON_SECRET` existent déjà (utilisés par la purge, voir `supabase/migrations/20261211000002_cron_secret.sql`).
 3. **Déployer la fonction** : Edge Functions → *Deploy a new function* → nom `weekly-digest` → coller tout le fichier `supabase/functions/weekly-digest/index.ts`. Décocher *Verify JWT* n'est pas nécessaire : la fonction vérifie elle-même la clé `service_role`.
-4. **Essai sans envoi** : dans Edge Functions → `weekly-digest` → *Test*, en-tête `Authorization: Bearer <service_role_key>` et corps `{"dryRun": true}`. La réponse montre le texte qui serait envoyé.
+4. **Essai sans envoi** : dans Edge Functions → `weekly-digest` → *Test*, en-tête `x-cron-secret: <valeur de CRON_SECRET>` et corps `{"dryRun": true}`. La réponse montre le texte qui serait envoyé.
 5. **Planifier** : SQL Editor → coller et exécuter `supabase/migrations/20261211000001_schedule_weekly_digest.sql`.
 
 Arrêter les e-mails : `select cron.unschedule('weekly-digest');` dans le SQL Editor.

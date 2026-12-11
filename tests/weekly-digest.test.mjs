@@ -36,8 +36,8 @@ test("résumé vide et expéditeur", () => {
   assert.deepEqual(mod.parseSender("moi@exemple.fr"), { name: "Padlet", email: "moi@exemple.fr" });
 });
 
-test("weekly-digest : protégée par la clé service_role, aucune clé dans le code", () => {
-  assert.match(src, /safeEqual\(authorization \?\? "", `Bearer \$\{supabaseServiceRoleKey\}`\)/);
+test("weekly-digest : protégée (CRON_SECRET ou clé de la fonction), aucune clé dans le code", () => {
+  assert.match(src, /if \(!callerAllowed\(request\)\) return Response\.json\(\{ error: "Non authentifié\." \}, \{ status: 401 \}\)/);
   assert.match(src, /Deno\.env\.get\("EMAIL_API_KEY"\)/);
   assert.doesNotMatch(src, /xkeysib-|re_[A-Za-z0-9]{10,}/, "clé API en clair");
 });

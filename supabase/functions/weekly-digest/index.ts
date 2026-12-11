@@ -116,9 +116,21 @@ async function sendEmail(subject: string, text: string, html: string) {
   if (!response.ok) throw new Error(`Envoi refusé par ${emailProvider} (HTTP ${response.status}).`);
 }
 
+// Appelant autorisé (début) : planification pg_cron. Deux preuves acceptées :
+// - en-tête x-cron-secret égal au secret CRON_SECRET (au moins 32 caractères), recommandé : ne dépend pas du format des clés Supabase ;
+// - ou Authorization égal à « Bearer <SUPABASE_SERVICE_ROLE_KEY> » fourni à la fonction (ancien fonctionnement). Sur les projets
+//   récents, cette variable contient une clé au nouveau format (sb_secret_…), différente de l'ancienne clé service_role du coffre :
+//   d'où CRON_SECRET. Bloc identique dans purge-expired-documents et weekly-digest (tests/cron-auth.test.mjs).
+function callerAllowed(request: Request) {
+  const cronSecret = Deno.env.get("CRON_SECRET") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (cronSecret.length >= 32 && safeEqual(request.headers.get("x-cron-secret") ?? "", cronSecret)) return true;
+  return serviceKey.length > 0 && safeEqual(request.headers.get("Authorization") ?? "", `Bearer ${serviceKey}`);
+}
+// Appelant autorisé (fin)
+
 Deno.serve(async (request) => {
-  const authorization = request.headers.get("Authorization");
-  if (!supabaseServiceRoleKey || !safeEqual(authorization ?? "", `Bearer ${supabaseServiceRoleKey}`)) return Response.json({ error: "Non authentifié." }, { status: 401 });
+  if (!callerAllowed(request)) return Response.json({ error: "Non authentifié." }, { status: 401 });
   try {
     const body = await request.json().catch(() => ({}));
     const dryRun = body?.dryRun === true;

@@ -82,7 +82,7 @@ function createTimelineEntry(item) {
     open.addEventListener("click", activate);
     card.addEventListener("click", (event) => { if (!suppressTimelineClick && !event.target.closest("button, a, input, select, textarea")) activate(); });
     const marker = document.createElement("span"); marker.className = "timeline-entry-marker"; marker.setAttribute("aria-hidden", "true");
-    const kind = document.createElement("span"); kind.className = "timeline-kind"; kind.textContent = item.type === "deadline" ? "Échéance indépendante" : "Document";
+    const kind = document.createElement("span"); kind.className = "timeline-kind"; kind.textContent = item.type === "deadline" ? "Échéance" : "Document";
     const title = document.createElement("strong"); title.className = "timeline-entry-title"; title.textContent = timelineTitle(item) || "Sans titre";
     const time = document.createElement("time");
     const date = parseTimelineDate(item);

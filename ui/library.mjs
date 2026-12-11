@@ -68,7 +68,7 @@ export function renderThemes() {
             ? "Aucun document favori ne correspond à ces critères. Vous pouvez réinitialiser les filtres pour tout afficher."
             : hasCriteria
                 ? "Aucun document ne correspond à vos critères. Vous pouvez réinitialiser les filtres pour tout afficher."
-                : "Aucun document pour le moment. Ajoutez-en un pour commencer.";
+                : isAdmin() ? "Aucun document pour le moment. Ajoutez-en un pour commencer." : "Aucun document n’a encore été partagé avec vous. Revenez plus tard : les nouveaux documents apparaîtront ici.";
         ctx.viewThemes.append(createEmpty(emptyMessage));
         return;
     }

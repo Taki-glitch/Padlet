@@ -107,9 +107,12 @@ export function renderDashboard() {
         dashboardMetric("Documents", String(documents.length), () => { resetFilters(); setView("themes"); }),
         dashboardMetric("Éléments de la frise", String(ctx.items.length), () => { resetFilters(); setView("timeline"); }),
         dashboardMetric("Favoris", String(documents.filter((item) => isFavorite(item)).length), () => { resetFilters(); ctx.favoriteFilter.value = "favorites"; render(); setView("themes"); }),
-        dashboardMetric("À compléter", String(incomplete.length)),
-        usedMetric,
-        dashboardMetric("Espace restant", remaining === null ? "Indisponible" : formatMegabytes(remaining))
+        // Suivi de la saisie et du stockage : utile aux administrateurs seulement.
+        ...(isAdmin() ? [
+            dashboardMetric("À compléter", String(incomplete.length)),
+            usedMetric,
+            dashboardMetric("Espace restant", remaining === null ? "Indisponible" : formatMegabytes(remaining))
+        ] : [])
     );
     const deadlines = ctx.items.filter((item) => item.type === "deadline" && !isDone(item) && parseTimelineDate(item))
         .filter((item) => { const days = daysUntil(timelineDate(item)); return days !== null && days >= 0 && days <= 30; })

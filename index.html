@@ -28,6 +28,7 @@
                 <button id="btn-dashboard" type="button">Tableau de bord</button>
             </div>
             <button id="btn-add" class="btn-primary" type="button">+ Ajouter</button>
+            <button id="btn-help" class="help-button hidden" type="button" title="Aide : comment utiliser le site">? Aide</button>
             <div class="account-menu">
                 <button id="btn-account" class="account-toggle hidden" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="account-panel"><span id="auth-user"></span><span aria-hidden="true">▾</span></button>
                 <div id="account-panel" class="account-panel hidden">
@@ -74,13 +75,13 @@
                         <option value="title-desc">Titre — Z → A</option>
                     </select>
                 </label>
-                <div class="filter-control saved-searches">
-                    <label for="saved-searches">Recherches enregistrées</label>
+                <details class="filter-control saved-searches">
+                    <summary>Recherches enregistrées</summary>
                     <select id="saved-searches" aria-label="Recherches enregistrées"><option value="">— Choisir —</option></select>
                     <input id="saved-search-name" type="text" maxlength="60" placeholder="Nom de la recherche" aria-label="Nom de la recherche à enregistrer">
                     <div class="saved-searches-actions"><button id="save-search" type="button">Enregistrer la recherche actuelle</button><button id="delete-search" type="button">Supprimer</button></div>
                     <small>Enregistrées sur cet appareil, pour votre compte.</small>
-                </div>
+                </details>
                     </div>
                 </details>
                 <div class="display-mode" role="group" aria-label="Affichage des documents">
@@ -89,7 +90,7 @@
                 </div>
                 <button id="select-mode-toggle" class="select-mode-toggle" type="button" aria-pressed="false">Sélectionner</button>
             </div>
-            <div id="storage-indicator" class="storage-indicator" role="status" aria-live="polite">
+            <div id="storage-indicator" class="storage-indicator admin-only" role="status" aria-live="polite">
                 <div class="storage-heading"><span>💾 Stockage</span><strong id="storage-value">Chargement…</strong></div>
                 <div class="storage-track" aria-hidden="true"><span id="storage-progress"></span></div>
                 <small id="storage-remaining"></small>
@@ -122,22 +123,25 @@
         </section>
         <section id="view-themes" class="view active" aria-label="Documents par thème"></section>
         <section id="view-timeline" class="view hidden" aria-label="Frise chronologique">
-            <div class="timeline-toolbar" aria-label="Affichage de la frise">
-                <label>Zoom <select id="timeline-zoom"><option value="25">25 %</option><option value="50">50 %</option><option value="75">75 %</option><option value="100" selected>100 %</option><option value="125">125 %</option></select></label>
-                <label>Regrouper par <select id="timeline-grouping"><option value="none">Aucun regroupement</option><option value="month">Mois</option><option value="year">Année civile</option><option value="theocratic">Année théocratique</option></select></label>
-                <label class="inline-check"><input type="checkbox" id="timeline-list"> Vue liste (accessible)</label>
-            </div>
+            <div class="timeline-help">Documents et échéances sont placés dans l’ordre de leur date, avec une couleur par thème. Faites glisser ou utilisez les flèches pour parcourir, puis cliquez sur un élément pour l’ouvrir.</div>
             <div class="timeline-nav" role="group" aria-label="Navigation dans la frise">
-                <button id="tl-start" type="button">Début</button>
-                <button id="tl-prev" type="button">Précédent</button>
+                <button id="tl-prev" type="button">‹ Précédent</button>
                 <button id="tl-today" type="button">Aujourd’hui</button>
-                <button id="tl-next" type="button">Suivant</button>
-                <button id="tl-end" type="button">Fin</button>
-                <label>Aller à <input type="date" id="tl-date"></label>
-                <button id="tl-go" type="button">Aller</button>
-                <button id="tl-all" type="button">Tout afficher</button>
+                <button id="tl-next" type="button">Suivant ›</button>
+                <details class="timeline-more">
+                    <summary>Plus d’options</summary>
+                    <div class="timeline-toolbar" aria-label="Affichage de la frise">
+                        <button id="tl-start" type="button">Début</button>
+                        <button id="tl-end" type="button">Fin</button>
+                        <button id="tl-all" type="button">Tout afficher</button>
+                        <label>Aller à <input type="date" id="tl-date"></label>
+                        <button id="tl-go" type="button">Aller</button>
+                        <label>Zoom <select id="timeline-zoom"><option value="25">25 %</option><option value="50">50 %</option><option value="75">75 %</option><option value="100" selected>100 %</option><option value="125">125 %</option></select></label>
+                        <label>Regrouper par <select id="timeline-grouping"><option value="none">Aucun regroupement</option><option value="month">Mois</option><option value="year">Année civile</option><option value="theocratic">Année théocratique</option></select></label>
+                        <label class="inline-check"><input type="checkbox" id="timeline-list"> Vue liste (accessible)</label>
+                    </div>
+                </details>
             </div>
-            <div class="timeline-help">Documents et échéances sont placés dans l’ordre de leur date, avec une couleur par thème. Faites glisser pour parcourir.</div>
             <div id="timeline-scroll" class="timeline-scroll" tabindex="0" aria-label="Frise défilable horizontalement (flèches gauche et droite)">
                 <div id="timeline-container" class="timeline-container"></div>
             </div>
@@ -229,7 +233,7 @@
                 <article class="dashboard-panel"><h2>Derniers documents ajoutés</h2><div id="dashboard-recent"></div></article>
                 <article class="dashboard-panel"><h2>Échéances dépassées (30 jours)</h2><div id="dashboard-overdue"></div></article>
                 <article class="dashboard-panel"><h2>Documents par thème</h2><div id="dashboard-themes"></div></article>
-                <article class="dashboard-panel"><h2>Fichiers les plus volumineux</h2><div id="dashboard-largest"></div></article>
+                <article class="dashboard-panel admin-only"><h2>Fichiers les plus volumineux</h2><div id="dashboard-largest"></div></article>
                 <article class="dashboard-panel dashboard-wide" id="calendar-panel">
                     <h2>Calendrier</h2>
                     <div class="calendar-nav"><button id="cal-prev" type="button">Mois précédent</button><strong id="cal-label" aria-live="polite"></strong><button id="cal-today" type="button">Aujourd’hui</button><button id="cal-next" type="button">Mois suivant</button></div>
@@ -240,7 +244,7 @@
                     <div id="health-list"></div>
                     <div class="form-actions"><button id="health-refresh" type="button">Actualiser</button></div>
                 </article>
-                <article class="dashboard-panel"><h2>Documents à compléter</h2><div id="dashboard-incomplete"></div></article>
+                <article class="dashboard-panel admin-only"><h2>Documents à compléter</h2><div id="dashboard-incomplete"></div></article>
             </div>
         </section>
     </main>
@@ -427,9 +431,9 @@
     <div id="guide-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="guide-title">
         <div class="modal-content">
             <button class="close-btn" id="close-guide" type="button" aria-label="Fermer">&times;</button>
-            <h2 id="guide-title">Bien démarrer</h2>
+            <h2 id="guide-title">Bienvenue ! Comment ça marche</h2>
             <ol id="guide-steps" class="guide-steps"></ol>
-            <p class="settings-note">Ce guide est toujours disponible dans le menu du compte → « Guide d’utilisation ».</p>
+            <p class="settings-note">Ce guide se rouvre à tout moment avec le bouton « ? Aide » en haut de la page.</p>
             <div class="form-actions"><button id="guide-ok" type="button" class="btn-primary">Compris</button></div>
         </div>
     </div>

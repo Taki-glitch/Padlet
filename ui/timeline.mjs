@@ -18,9 +18,10 @@ let timelineScroll;
 
 // --- Navigation dans la frise (graphique ou liste) : début, fin, aujourd'hui, période précédente/suivante, aller à une date.
 function createTimelineList(dated, grouping) {
-    const wrapper = document.createElement("div");
+    const wrapper = document.createElement("div"); wrapper.className = "timeline-list-view";
     let list = null, lastKey = null;
-    dated.forEach((item) => {
+    const today = localDateValue(new Date()), next = dated.findIndex((item) => timelineDate(item) >= today);
+    dated.forEach((item, index) => {
         const group = timelineGroup(timelineDate(item), grouping);
         if (!list || (group && group.key !== lastKey)) {
             if (group) { const heading = document.createElement("h3"); heading.className = "timeline-list-heading"; heading.textContent = group.label; wrapper.append(heading); }
@@ -28,8 +29,12 @@ function createTimelineList(dated, grouping) {
             lastKey = group?.key ?? null;
         }
         const li = document.createElement("li"); li.dataset.date = timelineDate(item);
-        const time = document.createElement("time"); time.dateTime = timelineDate(item); time.textContent = dateLabel(timelineDate(item));
-        li.append(time, createTimelineEntry(item)); list.append(li);
+        li.style.setProperty("--marker-color", categoryColor(item));
+        li.classList.toggle("is-past", next >= 0 ? index < next : true);
+        if (index === next) { li.classList.add("is-next"); const flag = document.createElement("span"); flag.className = "timeline-today-flag"; flag.textContent = "Aujourd’hui"; li.append(flag); }
+        const time = document.createElement("time"); time.className = "visually-hidden"; time.dateTime = timelineDate(item); time.textContent = dateLabel(timelineDate(item));
+        const card = createTimelineEntry(item); card.style.setProperty("--marker-color", categoryColor(item));
+        li.append(time, card); list.append(li);
     });
     return wrapper;
 }
@@ -147,16 +152,19 @@ export function renderTimeline() {
         return;
     }
     timelineNav = null;
-    if (dated.length && view.list) {
+    // Téléphone : la frise horizontale n'affiche qu'une carte à la fois ; la liste verticale est plus lisible.
+    const compact = window.matchMedia("(max-width: 700px)").matches;
+    if (dated.length && (view.list || compact)) {
         timelineContainer.append(createTimelineList(dated, view.grouping));
         timelineNav = { mode: "list", dates: dated.map(timelineDate), starts: [], column, index: Math.max(0, indexForDate(dated.map(timelineDate), localDateValue(new Date()))) };
     } else if (dated.length) {
         const track = document.createElement("div"); track.className = `tl-track tl-zoom-${view.zoom}`; track.style.setProperty("--tl-col", `${column}px`);
-        const colors = new Map(), groups = [];
+        const colors = new Map(), groups = [], today = localDateValue(new Date());
         dated.forEach((item, index) => {
             const color = categoryColor(item), above = index % 2 === 0, label = categoryLabel(item);
             if (!colors.has(label)) colors.set(label, color);
             const card = createTimelineEntry(item); card.style.setProperty("--marker-color", color);
+            if (timelineDate(item) < today) card.classList.add("is-past");
             const slot = document.createElement("div"); slot.className = `tl-slot ${above ? "above" : "below"}`;
             slot.style.gridColumn = String(index + 1); slot.style.gridRow = above ? "1" : "3"; slot.append(card);
             const dot = document.createElement("div"); dot.className = "tl-dot";
@@ -181,9 +189,14 @@ export function renderTimeline() {
             }
             legend.append(li);
         });
-        timelineContainer.append(track, legend);
-        const today = localDateValue(new Date());
         let next = dated.findIndex((item) => timelineDate(item) >= today);
+        // Repère « Aujourd'hui » : trait vertical entre le dernier élément passé et le premier à venir.
+        const marker = document.createElement("div"); marker.className = "tl-today"; marker.setAttribute("aria-hidden", "true");
+        marker.style.gridColumn = String(next < 0 ? dated.length : next + 1); marker.style.gridRow = "1 / span 3";
+        if (next < 0) marker.classList.add("at-end");
+        const markerLabel = document.createElement("span"); markerLabel.textContent = "Aujourd’hui"; marker.append(markerLabel);
+        if (next !== 0) track.append(marker);
+        timelineContainer.append(track, legend);
         if (next < 0) next = dated.length - 1;
         timelineScroll.scrollLeft = centerScroll(next, column, timelineScroll.clientWidth);
         timelineNav = { mode: "track", dates: dated.map(timelineDate), starts: groups.map((group) => group.start), column, index: next };
@@ -205,6 +218,7 @@ export function initTimeline(context) {
     ({ createEmpty, displayTheme, filteredItems, isAdmin, localDateValue, openReadModal, openTimelineForm, render, renderMarkdownSummary, resetFilters, setStatus } = context);
     timelineContainer = $("timeline-container");
     timelineScroll = $("timeline-scroll");
+    window.matchMedia("(max-width: 700px)").addEventListener("change", () => { if (!ctx.viewTimeline.classList.contains("hidden")) renderTimeline(); });
     $("tl-start").addEventListener("click", () => timelineJump(timelineNav?.dates.length ? 0 : -1));
     $("tl-end").addEventListener("click", () => timelineJump(timelineNav?.dates.length ? timelineNav.dates.length - 1 : -1));
     $("tl-today").addEventListener("click", () => timelineJump(timelineNav ? indexForDate(timelineNav.dates, localDateValue(new Date())) : -1));

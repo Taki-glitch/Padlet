@@ -31,7 +31,9 @@ nécessiterait de changer les droits de lecture ou de déplacer l’audit côté
 aucune de ces modifications d’accès n’est incluse ici.
 
 L’export Phase 11 sauvegarde les métadonnées, dont `filePath` et `fileUrl`, mais
-pas les objets Storage eux-mêmes. Il ne suffit donc pas à restaurer les fichiers.
+pas les objets Storage eux-mêmes. Il ne suffit donc pas à restaurer les fichiers : pour une
+sauvegarde complète (fiches **et** fichiers), utiliser Paramètres → Sauvegarde, qui produit
+`padlet-backup-v1-AAAA-MM-JJ.zip` (voir docs/SAUVEGARDE-RESTAURATION.md).
 
 Application web statique de mur de documents. Firebase Firestore conserve les
 métadonnées dans la collection `padletItems`; Supabase Storage stocke les fichiers

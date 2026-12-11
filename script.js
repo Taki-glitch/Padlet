@@ -1023,11 +1023,22 @@ document.addEventListener("keydown", (event) => {
 });
 
 // URL signées à durée limitée (1 h, renouvelées) : indispensable une fois le bucket passé en privé (docs/SECURITE.md).
-const resolveFileUrl = createUrlResolver({ sign: async (path, ttl) => {
+// Admin : signature directe (politique Storage réservée aux admins). Utilisateur : fonction « document-url », qui ne signe
+// que les fichiers d'une fiche partagée. Tant que la fonction n'est pas déployée (404 ou réseau), repli sur la signature directe.
+async function signDirect(path, ttl) {
     const { data, error } = await supabase.storage.from("documents").createSignedUrl(path, ttl);
     if (error) throw error;
     return data?.signedUrl;
-}, onError: (error, path) => console.warn(`URL signée impossible pour « ${path} » :`, error?.message || error) });
+}
+async function signThroughFunction(path, ttl) {
+    const { data: { session } = {} } = await supabase.auth.getSession();
+    const { data, error } = await supabase.functions.invoke("document-url", { body: { path, ttl }, headers: session ? { Authorization: `Bearer ${session.access_token}` } : {} });
+    if (!error) return data?.signedUrl;
+    const status = error.context?.status;
+    if (status === 404 || error.name === "FunctionsFetchError" || error.name === "FunctionsRelayError") return signDirect(path, ttl);
+    throw error;
+}
+const resolveFileUrl = createUrlResolver({ sign: (path, ttl) => (isAdmin() ? signDirect(path, ttl) : signThroughFunction(path, ttl)), onError: (error, path) => console.warn(`URL signée impossible pour « ${path} » :`, error?.message || error) });
 
 // --- Recherche dans le contenu des PDF (modules/pdftext.mjs) : extraction dans le navigateur, aucun service externe ---
 const isPdfItem = (item) => item.type === "document" && item.filePath && !String(item.filePath).startsWith("padlet-files/") && (item.fileType === "application/pdf" || /\.pdf$/i.test(item.fileName || ""));
@@ -1145,3 +1156,9 @@ initRead(uiContext);
 initForms(uiContext);
 initPdf(uiContext);
 initModalFocusReturn();
+
+// Application installable et ouverture sans réseau (sw.js). Uniquement sur le site publié (https), pas en local,
+// pour ne jamais servir une ancienne copie pendant le développement.
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch((error) => console.warn("Service worker non enregistré :", error?.message || error)); });
+}

@@ -22,8 +22,11 @@ function renderCalendar() {
     const grid = $("calendar-grid"), today = localDateValue(new Date());
     const model = monthGrid(calendarMonth.year, calendarMonth.month, calendarEvents(ctx.items), today);
     $("cal-label").textContent = model.label;
-    const cells = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((name) => { const head = document.createElement("div"); head.className = "calendar-head"; head.setAttribute("role", "columnheader"); head.textContent = name; return head; });
-    model.weeks.flat().forEach((cell) => {
+    // Lignes role="row" (affichage « contents » : la grille CSS reste à 7 colonnes) : un tableau ARIA exige des lignes.
+    const row = (children) => { const element = document.createElement("div"); element.className = "calendar-row"; element.setAttribute("role", "row"); element.append(...children); return element; };
+    const heads = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((name) => { const head = document.createElement("div"); head.className = "calendar-head"; head.setAttribute("role", "columnheader"); head.textContent = name; return head; });
+    const rows = [row(heads)];
+    model.weeks.forEach((week) => rows.push(row(week.map((cell) => {
         const box = document.createElement("div"); box.className = `calendar-cell${cell.inMonth ? "" : " out"}${cell.today ? " today" : ""}`; box.setAttribute("role", "cell");
         const day = document.createElement("span"); day.className = "calendar-day"; day.textContent = String(cell.day); box.append(day);
         cell.events.forEach((event) => {
@@ -33,9 +36,9 @@ function renderCalendar() {
             button.addEventListener("click", () => { const item = ctx.items.find((entry) => entry.id === event.id); if (item) openReadModal(item); });
             box.append(button);
         });
-        cells.push(box);
-    });
-    grid.replaceChildren(...cells);
+        return box;
+    }))));
+    grid.replaceChildren(...rows);
 }
 
 // --- Santé du site (administrateur) : dernière sauvegarde, dernière purge, PDF, partage, conformité des fiches ---

@@ -2,7 +2,16 @@
 
 Les versions sont numérotées à partir de 0.7.0 (première version numérotée ; le numéro vit dans `package.json` et `modules/version.mjs`, un test vérifie qu'ils sont identiques). Les phases 1 à 6 précédentes ne portaient pas de numéro.
 
-## Non publié — Sécurité, CI et rendu
+## 1.0.0 — 11 décembre 2026
+
+- **Fichiers non partagés vraiment privés** : un utilisateur ordinaire obtient le lien d'un fichier par la nouvelle fonction `document-url`, qui vérifie qu'une fiche partagée (hors corbeille) pointe vers ce fichier. Migration `20261211000000_documents_read_admin_only.sql` : lecture directe du bucket réservée aux admins, et suppression de la politique « Allow uploads » (envoi ouvert à tous). Tant que la fonction n'est pas déployée, le site se replie sur l'ancien fonctionnement.
+- **Résumé hebdomadaire par e-mail** (fonction `weekly-digest`, lundi 7 h UTC) : échéances dépassées ou dans les 14 jours, documents supprimés automatiquement dans les 30 jours. Brevo ou Resend, clé dans les secrets Supabase (`docs/NOTIFICATIONS-EMAIL.md`). Aucun e-mail si rien à signaler.
+- **Application installable, ouverture sans réseau** (`sw.js`) : le site et les bibliothèques sont gardés en cache ; données et fichiers jamais copiés. En ligne, la version publiée est toujours utilisée.
+- **Frise** : « Précédent / Suivant » repartent de l'élément visible après un défilement à la main (liste sur téléphone) ; repère « Aujourd'hui » affiché aussi quand tout est à venir (frise) ou tout est passé (liste).
+- **Accessibilité** : contrôle automatique axe-core à chaque pull request (connexion, documents, frise, tableau de bord, paramètres ; clair, sombre, téléphone) ; corrigé : contraste du texte secondaire, des éléments passés de la frise et des jours hors du mois du calendrier, légende de la frise (vrais boutons), lignes du calendrier pour les lecteurs d'écran.
+- **Vitesse** : mesure Lighthouse après chaque déploiement, avec seuils (`scripts/check-lighthouse.mjs`).
+
+### Inclus depuis 1.0.0-rc.2 — Sécurité, CI et rendu
 
 - **Site plus simple pour les utilisateurs non administrateurs** : bouton « ? Aide » visible en haut ; guide de bienvenue réécrit en 5 étapes simples (raccourcis clavier réservés au guide administrateur) ; indicateur de stockage, chiffres d'espace, « Fichiers les plus volumineux » et « Documents à compléter » masqués aux utilisateurs ; message technique « N éléments synchronisés » retiré pour eux ; message clair quand aucun document n'est encore partagé. Pour tous : le tri par défaut n'apparaît plus comme un filtre actif, filtres Tag/Collection masqués s'ils sont vides, « Recherches enregistrées » repliées, recherche et filtres masqués sur le tableau de bord et les paramètres (ils n'y servaient à rien), frise réduite à « Précédent / Aujourd'hui / Suivant » avec le reste sous « Plus d'options », « Échéance indépendante » devient « Échéance ».
 

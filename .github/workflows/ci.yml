@@ -25,3 +25,20 @@ jobs:
           npx eslint script.js ui modules supabase/functions/_shared
       - name: Tests unitaires
         run: npm test
+
+  accessibilite:
+    # Écrans principaux (connexion, documents, frise, tableau de bord, paramètres ; clair et sombre ; téléphone) servis en local
+    # avec un faux backend (e2e/fakes) : aucune donnée réelle. Échoue sur les défauts graves détectés par axe-core.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright et axe-core
+        run: |
+          npm install --no-save @playwright/test@1.49.1 @axe-core/playwright@4.10.2
+          npx playwright install --with-deps chromium
+      - name: Accessibilité (axe-core)
+        run: npx playwright test --config e2e/a11y.config.mjs --trace off

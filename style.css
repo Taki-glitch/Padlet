@@ -557,7 +557,11 @@ body[data-theme="dark"] .doc-actions .delete, body[data-theme="dark"] .admin-use
 .tl-today.at-end { justify-self:end; }
 .tl-today span { position:absolute; top:-.2rem; left:.35rem; padding:.15rem .45rem; border-radius:999px; background:#fee2e2; color:#b91c1c; font-size:.7rem; font-weight:800; white-space:nowrap; }
 .tl-today.at-end span { left:auto; right:.35rem; }
-.tl-today.at-start { margin-left:.25rem; }
+.tl-track.starts-today { padding-left:7rem; }
+.tl-today.at-start { margin-left:-1rem; }
+.tl-today.at-start span { left:auto; right:.35rem; }
+/* Téléphone : Précédent / Aujourd'hui / Suivant restent visibles pendant le défilement de la liste, pour repartir de l'élément affiché. */
+@media (max-width:700px) { .timeline-nav { position:sticky; top:0; z-index:6; margin-left:-.5rem; margin-right:-.5rem; padding:.45rem .5rem; background:var(--bg); box-shadow:0 2px 6px rgba(15,23,42,.08); } }
 .timeline-today-end { position:static; margin:1.2rem 0 0 .2rem; }
 .tl-legend li { padding:.25rem .6rem; border:1px solid var(--border-soft); border-radius:999px; background:var(--card-bg); }
 .tl-legend li.is-filter:hover, .tl-legend li.is-filter:focus-within { border-color:var(--primary); color:var(--text); }

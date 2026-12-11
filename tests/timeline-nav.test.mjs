@@ -15,7 +15,10 @@ test("liste : l'élément au centre de l'écran sert de point de départ", () =>
 test("repère « Aujourd'hui » : affiché aussi quand tout est à venir ou tout est passé", () => {
   const src = readFileSync(new URL("../ui/timeline.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(src, /if \(next !== 0\) track\.append\(marker\)/, "le repère ne doit plus disparaître quand tout est à venir");
-  assert.match(src, /at-start/);
+  assert.match(src, /track\.classList\.add\("starts-today"\)/, "marge avant la première carte : le repère ne la recouvre pas");
+  const css = readFileSync(new URL("../style.css", import.meta.url), "utf8");
+  assert.match(css, /\.tl-track\.starts-today \{ padding-left:/);
+  assert.match(css, /@media \(max-width:700px\) \{ \.timeline-nav \{ position:sticky;/, "téléphone : navigation toujours visible");
   assert.match(src, /timeline-today-end/, "liste : repère après le dernier élément quand tout est passé");
   assert.match(src, /closestToCenter\(/, "liste : la position réelle à l'écran est utilisée");
 });

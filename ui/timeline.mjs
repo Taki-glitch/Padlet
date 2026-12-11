@@ -202,7 +202,8 @@ export function renderTimeline() {
         const marker = document.createElement("div"); marker.className = "tl-today"; marker.setAttribute("aria-hidden", "true");
         marker.style.gridColumn = String(next < 0 ? dated.length : next + 1); marker.style.gridRow = "1 / span 3";
         if (next < 0) marker.classList.add("at-end");
-        if (next === 0) marker.classList.add("at-start");
+        // Tout est à venir : le repère se place dans une marge ajoutée avant la première carte (sinon il la recouvre).
+        if (next === 0) { marker.classList.add("at-start"); track.classList.add("starts-today"); }
         const markerLabel = document.createElement("span"); markerLabel.textContent = "Aujourd’hui"; marker.append(markerLabel);
         track.append(marker);
         timelineContainer.append(track, legend);

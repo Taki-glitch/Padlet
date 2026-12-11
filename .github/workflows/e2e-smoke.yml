@@ -25,3 +25,20 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Test de fumée
         run: npx playwright test --config e2e/playwright.config.mjs --trace off
+
+  lighthouse:
+    # Vitesse, accessibilité et bonnes pratiques de la page publiée (page de connexion, sans données). Seuils : scripts/check-lighthouse.mjs.
+    if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'github-pages')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lighthouse
+        run: |
+          npx --yes lighthouse@12.8.2 "https://taki-glitch.github.io/Padlet/" --only-categories=performance,accessibility,best-practices \
+            --output=json --output-path=lighthouse.json --quiet --chrome-flags="--headless=new --no-sandbox"
+      - name: Seuils
+        run: node scripts/check-lighthouse.mjs lighthouse.json

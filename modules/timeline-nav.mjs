@@ -31,3 +31,16 @@ export function stepTarget({ starts, index, direction, column, viewport, count }
     const target = group ?? index + direction * pageStep(column, viewport);
     return Math.min(count - 1, Math.max(0, target));
 }
+
+// Liste verticale (téléphone) : index de l'élément le plus proche du centre de l'écran, d'après les positions
+// verticales des éléments (`tops`/`bottoms`, en pixels relatifs à l'écran). Sert de point de départ à « précédent/suivant »
+// après un défilement manuel. -1 si la liste est vide.
+export function closestToCenter(tops, bottoms, center) {
+    let best = -1, bestDistance = Infinity;
+    tops.forEach((top, index) => {
+        const bottom = bottoms[index];
+        const distance = center < top ? top - center : center > bottom ? center - bottom : 0;
+        if (distance < bestDistance) { best = index; bestDistance = distance; }
+    });
+    return best;
+}

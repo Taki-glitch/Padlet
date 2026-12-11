@@ -3,7 +3,7 @@
 import { $ } from "./dom.mjs";
 import { dateLabel } from "../supabase/functions/_shared/expiration.mjs";
 import { timelineGroup } from "../modules/timeline.mjs";
-import { indexForDate, centerScroll, currentIndex, stepTarget } from "../modules/timeline-nav.mjs";
+import { indexForDate, centerScroll, currentIndex, stepTarget, closestToCenter } from "../modules/timeline-nav.mjs";
 
 let ctx;
 let createEmpty, displayTheme, filteredItems, isAdmin, localDateValue, openReadModal, openTimelineForm, render, renderMarkdownSummary, resetFilters, setStatus;
@@ -36,19 +36,25 @@ function createTimelineList(dated, grouping) {
         const card = createTimelineEntry(item); card.style.setProperty("--marker-color", categoryColor(item));
         li.append(time, card); list.append(li);
     });
+    // Tout est passé : le repère « Aujourd'hui » se place après le dernier élément.
+    if (dated.length && next < 0) { const end = document.createElement("p"); end.className = "timeline-today-flag timeline-today-end"; end.textContent = "Aujourd’hui"; wrapper.append(end); }
     return wrapper;
 }
 
 function timelineCurrentIndex() {
     if (!timelineNav) return -1;
-    return timelineNav.mode === "track" ? currentIndex(timelineScroll.scrollLeft, timelineNav.column, timelineScroll.clientWidth, timelineNav.dates.length) : timelineNav.index;
+    if (timelineNav.mode === "track") return currentIndex(timelineScroll.scrollLeft, timelineNav.column, timelineScroll.clientWidth, timelineNav.dates.length);
+    // Liste : on repart de ce qui est à l'écran (l'utilisateur a pu faire défiler la page à la main depuis le dernier saut).
+    const rects = [...timelineContainer.querySelectorAll(".timeline-list > li")].map((li) => li.getBoundingClientRect());
+    const visible = closestToCenter(rects.map((rect) => rect.top), rects.map((rect) => rect.bottom), window.innerHeight / 2);
+    return visible >= 0 ? visible : timelineNav.index;
 }
 
 function timelineJump(index) {
     if (!timelineNav || index < 0) { setStatus("Aucun élément daté à atteindre.", true); return; }
     timelineNav.index = index;
     if (timelineNav.mode === "track") timelineScroll.scrollTo({ left: centerScroll(index, timelineNav.column, timelineScroll.clientWidth), behavior: "smooth" });
-    else { const target = timelineContainer.querySelectorAll("li")[index]; target?.scrollIntoView({ block: "center", behavior: "smooth" }); target?.querySelector("button")?.focus({ preventScroll: true }); }
+    else { const target = timelineContainer.querySelectorAll(".timeline-list > li")[index]; target?.scrollIntoView({ block: "center", behavior: "smooth" }); target?.querySelector("button")?.focus({ preventScroll: true }); }
 }
 
 function timelineStep(direction) {
@@ -180,13 +186,15 @@ export function renderTimeline() {
         });
         const legend = document.createElement("ul"); legend.className = "tl-legend"; legend.setAttribute("aria-label", "Légende des couleurs");
         colors.forEach((color, label) => {
-            const li = document.createElement("li"); li.style.setProperty("--c", color); li.textContent = label;
+            const li = document.createElement("li"); li.style.setProperty("--c", color);
             const option = [...ctx.themeFilter.options].find((entry) => entry.value && entry.textContent === label);
             if (option) {
-                li.tabIndex = 0; li.setAttribute("role", "button"); li.title = `Filtrer sur le thème « ${label} »`; li.style.cursor = "pointer";
-                const apply = () => { ctx.themeFilter.value = option.value; render(); setStatus(`Filtre appliqué : thème « ${label} ». « Tout afficher » le retire.`); };
-                li.addEventListener("click", apply); li.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); apply(); } });
-            }
+                // Vrai bouton dans l'élément de liste (un <li role="button"> casse la sémantique de liste pour les lecteurs d'écran).
+                const button = document.createElement("button"); button.type = "button"; button.className = "tl-legend-filter"; button.textContent = label;
+                button.title = `Filtrer sur le thème « ${label} »`; li.classList.add("is-filter");
+                button.addEventListener("click", () => { ctx.themeFilter.value = option.value; render(); setStatus(`Filtre appliqué : thème « ${label} ». « Tout afficher » le retire.`); });
+                li.append(button);
+            } else li.textContent = label;
             legend.append(li);
         });
         let next = dated.findIndex((item) => timelineDate(item) >= today);
@@ -194,8 +202,10 @@ export function renderTimeline() {
         const marker = document.createElement("div"); marker.className = "tl-today"; marker.setAttribute("aria-hidden", "true");
         marker.style.gridColumn = String(next < 0 ? dated.length : next + 1); marker.style.gridRow = "1 / span 3";
         if (next < 0) marker.classList.add("at-end");
+        // Tout est à venir : le repère se place dans une marge ajoutée avant la première carte (sinon il la recouvre).
+        if (next === 0) { marker.classList.add("at-start"); track.classList.add("starts-today"); }
         const markerLabel = document.createElement("span"); markerLabel.textContent = "Aujourd’hui"; marker.append(markerLabel);
-        if (next !== 0) track.append(marker);
+        track.append(marker);
         timelineContainer.append(track, legend);
         if (next < 0) next = dated.length - 1;
         timelineScroll.scrollLeft = centerScroll(next, column, timelineScroll.clientWidth);

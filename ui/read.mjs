@@ -106,19 +106,37 @@ export function openReadModal(item) {
     const preview = $("read-file"); preview.replaceChildren();
     if (item.fileUrl || item.filePath) {
         preview.dataset.itemId = item.id; preview.textContent = "Chargement du fichier…";
-        const isImage = (item.fileType || "").startsWith("image/"), target = document.createElement(isImage ? "img" : "a");
+        const isImage = (item.fileType || "").startsWith("image/"), isPdf = item.fileType === "application/pdf";
         const showError = () => { const note = document.createElement("p"); note.className = "file-error"; note.textContent = "Fichier inaccessible pour le moment."; preview.replaceChildren(note); };
-        if (isImage) { target.alt = `Aperçu : ${item.title}`; target.addEventListener("error", showError); }
-        else { target.className = "file-link"; target.target = "_blank"; target.rel = "noopener"; target.textContent = item.fileType === "application/pdf" ? "Prévisualiser le PDF" : `Télécharger ${item.fileName || "le fichier"}`; }
         ctx.resolveFileUrl(item).then((url) => {
             if (preview.dataset.itemId !== item.id) return;   // une autre fiche a été ouverte entre-temps
             if (!url) return showError();
-            if (isImage) target.src = url; else target.href = url;
-            preview.replaceChildren(target);
-            if (item.fileType === "application/pdf") {
-                const embed = document.createElement("button"); embed.type = "button"; embed.className = "file-link"; embed.textContent = "Aperçu intégré";
-                embed.addEventListener("click", () => { const frame = document.createElement("iframe"); frame.className = "pdf-frame"; frame.title = `Aperçu du PDF ${item.title}`; frame.src = url; embed.replaceWith(frame); });
-                preview.append(embed);
+            if (isImage) {
+                const image = document.createElement("img"); image.alt = `Aperçu : ${item.title}`; image.addEventListener("error", showError); image.src = url;
+                return preview.replaceChildren(image);
+            }
+            // Fichier joint : carte avec le nom du fichier et des boutons de même taille, côte à côte (empilés sur téléphone).
+            const card = document.createElement("div"); card.className = "file-card";
+            const name = document.createElement("p"); name.className = "file-name";
+            const icon = document.createElement("span"); icon.className = "file-icon"; icon.setAttribute("aria-hidden", "true"); icon.textContent = isPdf ? "PDF" : "📎";
+            const label = document.createElement("span"); label.textContent = item.fileName || (isPdf ? "Document PDF" : "Fichier joint");
+            name.append(icon, label);
+            const actions = document.createElement("div"); actions.className = "file-actions";
+            const open = document.createElement("a"); open.className = "btn btn-primary"; open.target = "_blank"; open.rel = "noopener"; open.href = url;
+            open.textContent = isPdf ? "Ouvrir le PDF" : "Télécharger le fichier";
+            actions.append(open);
+            card.append(name, actions);
+            preview.replaceChildren(card);
+            if (isPdf) {
+                const embed = document.createElement("button"); embed.type = "button"; embed.className = "btn btn-secondary"; embed.textContent = "Afficher l’aperçu ici";
+                embed.setAttribute("aria-expanded", "false");
+                let frame = null;
+                embed.addEventListener("click", () => {
+                    if (frame) { frame.remove(); frame = null; embed.textContent = "Afficher l’aperçu ici"; embed.setAttribute("aria-expanded", "false"); return; }
+                    frame = document.createElement("iframe"); frame.className = "pdf-frame"; frame.title = `Aperçu du PDF ${item.title}`; frame.src = url;
+                    preview.append(frame); embed.textContent = "Masquer l’aperçu"; embed.setAttribute("aria-expanded", "true");
+                });
+                actions.append(embed);
             }
         });
     }

@@ -336,27 +336,39 @@
     </div>
 
     <div id="read-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="read-title">
-        <div class="modal-content">
-            <button class="close-btn" id="close-read" type="button" aria-label="Fermer">&times;</button>
-            <p id="read-type" class="item-kind"></p>
-            <h2 id="read-title"></h2>
-            <div class="read-heading">
-                <button id="read-favorite" class="favorite-button" type="button" aria-label="Ajouter aux favoris" title="Ajouter aux favoris">☆</button>
-                <button id="read-copy-link" class="link-button" type="button">Copier le lien</button>
-                <button id="read-done" class="link-button hidden" type="button"></button>
-                <button id="read-progress" class="link-button hidden" type="button"></button>
-                <button id="read-pin" class="link-button hidden" type="button"></button>
-                <div id="read-admin-note" class="hidden">
-                    <label>Note privée (visible des administrateurs seulement)<textarea id="read-note-text" rows="3" maxlength="2000"></textarea></label>
-                    <button id="read-note-save" type="button">Enregistrer la note</button> <span id="read-note-status" role="status"></span>
+        <div class="modal-content read-content">
+            <header class="read-header">
+                <div class="read-header-text">
+                    <p id="read-type" class="item-kind"></p>
+                    <h2 id="read-title"></h2>
+                    <p class="meta-info"><span id="read-date"></span><span id="read-theme-wrap"> · <span id="read-theme"></span></span><span id="read-expiration-wrap" class="hidden"> · <span id="read-expiration"></span></span></p>
                 </div>
-                <div class="meta-info"><span id="read-date"></span><span id="read-theme-wrap"> · <span id="read-theme"></span></span><span id="read-expiration-wrap" class="hidden"> · <span id="read-expiration"></span></span></div>
+                <button class="close-btn" id="close-read" type="button" aria-label="Fermer">&times;</button>
+            </header>
+            <div class="read-body">
+                <div class="read-heading read-actions" role="group" aria-label="Actions sur la fiche">
+                    <button id="read-favorite" class="favorite-button chip-button" type="button" aria-label="Ajouter aux favoris" title="Ajouter aux favoris">☆</button>
+                    <button id="read-copy-link" class="chip-button" type="button">Copier le lien</button>
+                    <button id="read-done" class="chip-button hidden" type="button"></button>
+                    <button id="read-progress" class="chip-button hidden" type="button"></button>
+                    <button id="read-pin" class="chip-button hidden" type="button"></button>
+                </div>
                 <p id="read-expiration-warning" class="expiration-warning hidden" role="status"></p>
+                <div id="read-tags" class="tags-container"></div>
+                <div id="read-summary" class="read-summary"></div>
+                <p id="read-content"></p>
+                <div id="read-file" class="file-preview"></div>
+                <section id="read-admin-note" class="read-admin-note hidden" aria-labelledby="read-note-title">
+                    <h3 id="read-note-title">Note privée</h3>
+                    <p class="read-note-hint">Visible des administrateurs seulement.</p>
+                    <label class="visually-hidden" for="read-note-text">Note privée</label>
+                    <textarea id="read-note-text" rows="3" maxlength="2000" placeholder="Ajouter une note pour les autres administrateurs…"></textarea>
+                    <div class="read-note-footer">
+                        <span id="read-note-status" role="status"></span>
+                        <button id="read-note-save" class="btn btn-secondary" type="button">Enregistrer la note</button>
+                    </div>
+                </section>
             </div>
-            <div id="read-tags" class="tags-container"></div>
-            <div id="read-summary" class="read-summary"></div>
-            <p id="read-content"></p>
-            <div id="read-file" class="file-preview"></div>
         </div>
     </div>
 

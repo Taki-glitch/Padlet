@@ -2,6 +2,11 @@
 
 Les versions sont numérotées à partir de 0.7.0 (première version numérotée ; le numéro vit dans `package.json` et `modules/version.mjs`, un test vérifie qu'ils sont identiques). Les phases 1 à 6 précédentes ne portaient pas de numéro.
 
+## À venir
+
+- **Résumés en français pour les documents en russe** : chaque document peut recevoir un « Résumé en français » et des « Mots-clés en français » (champs `frSummary`, `frKeywords`), pris en compte par la recherche ; la carte cite le passage français trouvé et la fenêtre de lecture l'affiche dans un encadré « En français ». Dans « Ajouter / Modifier », le bouton « Traduire automatiquement » traduit le résumé, le contenu ou le début du PDF avec le traducteur intégré à Chrome (gratuit, sur l'ordinateur, sans compte ni service externe) ; ailleurs, saisie manuelle. Paramètres > « Résumés en français » : export JSON des documents sans résumé (texte indexé du PDF compris) et import du fichier de résumés rédigés (aperçu, résumés existants protégés sauf demande). Règles Firestore : limites 5 000 / 1 000 caractères (publication facultative, les anciennes règles acceptent déjà ces champs).
+- Correction : l'indexation automatique d'un PDF juste après son envoi était refusée par le pré-contrôle des règles (marqueurs de suppression pris pour du texte invalide).
+
 ## 1.0.0 — 11 décembre 2026
 
 - **Fichiers non partagés vraiment privés** : un utilisateur ordinaire obtient le lien d'un fichier par la nouvelle fonction `document-url`, qui vérifie qu'une fiche partagée (hors corbeille) pointe vers ce fichier. Migration `20261211000000_documents_read_admin_only.sql` : lecture directe du bucket réservée aux admins, et suppression de la politique « Allow uploads » (envoi ouvert à tous). Tant que la fonction n'est pas déployée, le site se replie sur l'ancien fonctionnement.

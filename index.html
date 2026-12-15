@@ -173,6 +173,17 @@
                 <p>Extrait le texte des PDF dans votre navigateur (aucun envoi à un service externe) pour les retrouver par leur contenu. Jusqu’à 20 000 caractères par PDF, stockés avec la fiche. Les PDF scannés (images) ne contiennent pas de texte extractible.</p>
                 <button id="pdf-index-run" type="button">Indexer les PDF non indexés</button>
                 <p id="pdf-index-status" role="status" aria-live="polite"></p>
+                <h3>Résumés en français</h3>
+                <p>Un résumé et des mots-clés en français par document, pour retrouver les documents en russe par une recherche en français. Exportez la liste des documents sans résumé (titre, résumé et texte indexé du PDF), faites rédiger les résumés (par exemple par Claude), puis importez le fichier rendu.</p>
+                <p id="fr-summary-stats" role="status" aria-live="polite"></p>
+                <div class="form-actions"><button id="fr-export" type="button">Exporter les documents à résumer (JSON)</button></div>
+                <div class="fr-import">
+                    <label>Fichier de résumés <input id="fr-import-file" type="file" accept=".json,application/json"></label>
+                    <label class="option-row"><input type="checkbox" id="fr-import-overwrite"> <span><strong>Remplacer les résumés déjà présents</strong><small>Sinon, les documents déjà résumés sont ignorés</small></span></label>
+                    <div id="fr-import-preview" role="status" aria-live="polite"></div>
+                    <div class="form-actions"><button id="fr-import-run" type="button" disabled>Importer les résumés</button></div>
+                </div>
+                <p id="fr-import-status" role="status" aria-live="polite"></p>
                 <h3>Partage avec les utilisateurs</h3>
                 <p id="sharing-summary" role="status" aria-live="polite"></p>
                 <div class="form-actions"><button id="sharing-simulate" type="button">Simuler la préparation du partage</button><button id="sharing-apply" type="button" disabled>Appliquer la préparation</button></div>
@@ -295,6 +306,13 @@
                             <label><span class="field-label">Résumé</span> <textarea id="doc-summary" placeholder="Résumé du document…" aria-describedby="summary-hint"></textarea></label>
                             <small id="summary-hint">Vous pouvez utiliser Markdown : <strong>**gras**</strong>, <em>*italique*</em>, titres, listes et citations.</small>
                         </div>
+                        <div class="field french-field">
+                            <label><span class="field-label">Résumé en français</span> <textarea id="doc-fr-summary" maxlength="5000" placeholder="Idées principales en français (utile pour un document en russe)…" aria-describedby="fr-summary-hint"></textarea></label>
+                            <label><span class="field-label">Mots-clés en français</span> <input type="text" id="doc-fr-keywords" maxlength="1000" placeholder="Séparés par des virgules (ex. prière, jeunesse)"></label>
+                            <div class="form-actions"><button id="doc-fr-translate" type="button" class="btn-secondary">Traduire automatiquement</button></div>
+                            <small id="fr-summary-hint">Pris en compte par la recherche. Le bouton traduit le résumé, le contenu ou le début du PDF avec le traducteur intégré à Chrome (gratuit, sur l’ordinateur, sans compte). Relisez et raccourcissez si besoin.</small>
+                            <small id="doc-fr-status" role="status" aria-live="polite"></small>
+                        </div>
                         <label><span class="field-label">Contenu ou lien</span> <textarea id="doc-content" placeholder="Notes, contenu complet ou lien…"></textarea></label>
                         <div class="field">
                             <label class="file-field"><span class="field-label">Fichier</span> <input type="file" id="doc-file" aria-describedby="file-hint"></label>
@@ -356,6 +374,11 @@
                 <p id="read-expiration-warning" class="expiration-warning hidden" role="status"></p>
                 <div id="read-tags" class="tags-container"></div>
                 <div id="read-summary" class="read-summary"></div>
+                <section id="read-french" class="read-french hidden" aria-labelledby="read-french-title">
+                    <h3 id="read-french-title">En français</h3>
+                    <p id="read-fr-summary"></p>
+                    <p id="read-fr-keywords" class="read-fr-keywords"></p>
+                </section>
                 <p id="read-content"></p>
                 <div id="read-file" class="file-preview"></div>
                 <section id="read-admin-note" class="read-admin-note hidden" aria-labelledby="read-note-title">

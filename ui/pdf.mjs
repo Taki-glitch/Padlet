@@ -34,6 +34,12 @@ function loadPdfjs() {   // chargé seulement à l'indexation (pdf.js 4.4.168, l
     return pdfjsPromise;
 }
 
+// Texte d'un PDF choisi dans le formulaire (pas encore envoyé) : sert à proposer un résumé traduit.
+export async function extractFileText(file, maxChars = 6000) {
+    const result = await extractPdfText(new Uint8Array(await file.arrayBuffer()), loadPdfjs, { maxPages: 8, maxChars });
+    return result.text;
+}
+
 function pdfError(error, code, message) { const failure = new Error(message ?? error?.message ?? "erreur inconnue"); failure.code = code; failure.cause = error; return failure; }
 
 export async function indexPdfText(item) {

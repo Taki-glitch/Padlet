@@ -9,6 +9,7 @@ import { nextOccurrence, buildNextItem } from "../modules/recurrence.mjs";
 import { deadlineStatus } from "../modules/reminders.mjs";
 import { isPinned } from "../modules/pins.mjs";
 import { expirationDate, expirationConsistency, logActivity } from "./settings.mjs";
+import { renderReadFrench } from "./french.mjs";
 
 let ctx;
 let createTagButtons, displayTheme, highlightSearchTerms, isAdmin, isFavorite, localDateValue, mergeItem, refreshAdminFirestoreSession, rememberRecentlyViewed, renderMarkdownSummary, renderRecentlyViewed, requireAdmin, setStatus, toggleFavorite;
@@ -92,6 +93,7 @@ export function openReadModal(item) {
         renderMarkdownSummary(summary, item.summary || "Sans résumé");
         if (item.summary) highlightSearchTerms(summary);
     }
+    renderReadFrench(item);
     const content = $("read-content");
     content.replaceChildren(...linkSegments(item.type === "document" ? item.content || "" : "").map((part) => {
         if (!part.href) return document.createTextNode(part.text);

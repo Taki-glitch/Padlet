@@ -34,7 +34,10 @@ async function detectLanguage(text) {
         const detector = await Detector.create();
         const [best] = await detector.detect(text.slice(0, 1000));
         return best?.confidence > 0.5 ? best.detectedLanguage : "";
-    } catch { return ""; }
+    } catch (error) {
+        if (error?.name === "NotAllowedError") throw error;   // modèle à télécharger : Chrome exige un nouveau clic
+        return "";
+    }
 }
 
 async function translatorFor(sourceLanguage, status) {

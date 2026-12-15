@@ -3,7 +3,7 @@
 export const STRING_LIMITS = {
     title: 300, theme: 120, summary: 20000, content: 100000, description: 20000, timelineTitle: 300, timelineContent: 20000,
     fileName: 300, filePath: 400, fileUrl: 2048, fileType: 150, date: 10, timelineDate: 10, color: 20, timelineColor: 20,
-    pdfText: 20000, pdfTextStatus: 10
+    pdfText: 20000, pdfTextStatus: 10, frSummary: 5000, frKeywords: 1000
 };
 const has = (data, key) => Object.prototype.hasOwnProperty.call(data, key);
 const length = (text) => [...text].length;

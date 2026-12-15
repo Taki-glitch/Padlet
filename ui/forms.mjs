@@ -72,6 +72,7 @@ export function openForm(item = null) {
     $("doc-title").value = item?.title || ""; $("doc-date").value = item?.date || "";
     $("doc-theme").value = item?.theme || ""; $("doc-tags").value = item?.tags || ""; $("doc-collections").value = item?.collections || "";
     $("doc-summary").value = item?.summary || ""; $("doc-content").value = item?.content || "";
+    $("doc-fr-summary").value = item?.frSummary || ""; $("doc-fr-keywords").value = item?.frKeywords || ""; $("doc-fr-status").textContent = "";
     $("doc-retention").value = item?.retentionMonths || "";
     $("deadline-color").value = item?.color || "#f97316"; $("deadline-description").value = item?.description || "";
     $("deadline-recurrence").value = item?.recurrence?.every || ""; $("deadline-until").value = item?.recurrence?.until || "";
@@ -129,6 +130,16 @@ function recurrenceFields(id) {
     return { recurrence: result.recurrence, seriesId: stored?.seriesId || id, occurrence: stored?.occurrence || 0 };
 }
 
+// Fiche telle qu'enregistrée, sans les marqueurs deleteField() : le pré-contrôle des règles (indexation PDF) n'y voit que du texte.
+const withoutSentinels = (item) => Object.fromEntries(Object.entries(item).filter(([, value]) => !(value && typeof value === "object" && !Array.isArray(value))));
+
+// Résumé et mots-clés en français : champ vide = champ supprimé de la fiche (pas de texte vide stocké).
+function frenchFields() {
+    const frSummary = $("doc-fr-summary").value.trim();
+    const frKeywords = $("doc-fr-keywords").value.split(/[,;\n]/).map((word) => word.trim()).filter(Boolean).join(", ");
+    return { frSummary: frSummary || deleteField(), frKeywords: frKeywords || deleteField() };
+}
+
 export function initForms(context) {
     ctx = context;
     ({ closeReadModal, createStorageFilePath, displayTheme, documentItems, indexPdfText, localDateValue, mergeItem, normalizeOrganizationValue, openReadModal, organizationOptions, refreshAdminFirestoreSession, refreshStorageUsage, requireAdmin, setStatus } = context);
@@ -170,8 +181,8 @@ export function initForms(context) {
             uploadedFilePath = $("doc-file").files[0] ? file.filePath : "";
             const oldFilePath = $("existing-file-path").value;
             const item = type === "document"
-                ? { id, type, title: $("doc-title").value.trim(), date: $("doc-date").value, theme: canonicalTheme($("doc-theme").value), tags: $("doc-tags").value.trim(), collections: $("doc-collections").value.trim(), summary: $("doc-summary").value.trim(), content: $("doc-content").value.trim(), publishedAt: itemOrExistingPublishedAt(id), retentionMonths, expiresAt, color: deleteField(), description: deleteField(), ...file }
-                : { id, type, title: $("doc-title").value.trim(), date: $("doc-date").value, color: $("deadline-color").value, description: $("deadline-description").value.trim(), ...recurrenceFields(id), theme: deleteField(), tags: deleteField(), collections: deleteField(), summary: deleteField(), content: deleteField(), publishedAt: deleteField(), retentionMonths: deleteField(), expiresAt: deleteField(), fileUrl: deleteField(), filePath: deleteField(), fileName: deleteField(), fileType: deleteField(), fileSize: deleteField() };
+                ? { id, type, title: $("doc-title").value.trim(), date: $("doc-date").value, theme: canonicalTheme($("doc-theme").value), tags: $("doc-tags").value.trim(), collections: $("doc-collections").value.trim(), summary: $("doc-summary").value.trim(), content: $("doc-content").value.trim(), ...frenchFields(), publishedAt: itemOrExistingPublishedAt(id), retentionMonths, expiresAt, color: deleteField(), description: deleteField(), ...file }
+                : { id, type, title: $("doc-title").value.trim(), date: $("doc-date").value, color: $("deadline-color").value, description: $("deadline-description").value.trim(), ...recurrenceFields(id), theme: deleteField(), tags: deleteField(), collections: deleteField(), summary: deleteField(), content: deleteField(), publishedAt: deleteField(), retentionMonths: deleteField(), expiresAt: deleteField(), fileUrl: deleteField(), filePath: deleteField(), fileName: deleteField(), fileType: deleteField(), fileSize: deleteField(), frSummary: deleteField(), frKeywords: deleteField() };
             if (type === "document" && item.expiresAt && item.expiresAt < new Date().toISOString().slice(0, 10) && !window.confirm("L’échéance de ce document est déjà passée : il sera supprimé à la prochaine purge automatique. Enregistrer quand même ?")) throw new Error("Enregistrement annulé : modifiez la date du document ou la durée de conservation.");
             const wasNew = !ctx.items.some((entry) => entry.id === id), previousPath = ctx.items.find((entry) => entry.id === id)?.filePath;
             item.shared = $("doc-shared").checked;
@@ -179,7 +190,7 @@ export function initForms(context) {
             await mergeItem(id, item);
             await logActivity({ action: wasNew ? "document.create" : "document.update", resourceType: type, resourceId: id, label: item.title });
             if (item.filePath && item.filePath !== previousPath) {
-                if (ctx.isPdfItem(item)) indexPdfText(item).catch((error) => console.warn("Indexation PDF impossible.", error));
+                if (ctx.isPdfItem(item)) indexPdfText(withoutSentinels(item)).catch((error) => console.warn("Indexation PDF impossible.", error));
                 else if (previousPath) mergeItem(id, { pdfText: deleteField(), pdfTextStatus: deleteField() }).catch(() => {});
             }
             if (type === "deadline" || (file.filePath && file.filePath !== oldFilePath)) await removeSupabaseFile(oldFilePath);

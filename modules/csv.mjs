@@ -19,6 +19,8 @@ export const ITEM_COLUMNS = [
     { label: "Tags", value: (item) => item.tags },
     { label: "Collections", value: (item) => item.collections },
     { label: "Résumé", value: (item) => item.summary || item.description },
+    { label: "Résumé en français", value: (item) => item.frSummary },
+    { label: "Mots-clés en français", value: (item) => item.frKeywords },
     { label: "Date", value: (item) => item.date },
     { label: "Expiration", value: (item) => item.expiresAt },
     { label: "Partagé", value: (item) => (item.shared === false ? "non" : "oui") },

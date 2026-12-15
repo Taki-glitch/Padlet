@@ -1,7 +1,7 @@
 const RESTORABLE_METADATA_FIELDS = [
     "type", "title", "date", "publishedAt", "theme", "tags", "summary", "content",
     "retentionMonths", "expiresAt", "color", "description", "timelineDate", "timelineTitle",
-    "timelineContent", "timelineColor", "fileName", "fileType", "fileSize", "filePath", "fileUrl"
+    "timelineContent", "timelineColor", "fileName", "fileType", "fileSize", "filePath", "fileUrl", "frSummary", "frKeywords"
 ];
 
 export function buildMetadataExportPayload(documents, generatedAt = new Date()) {

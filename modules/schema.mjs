@@ -6,7 +6,7 @@ import { ruleViolations } from "./rules-check.mjs";
 export const ITEM_FIELDS = [
     "id", "type", "title", "theme", "tags", "collections", "summary", "content", "description",
     "date", "publishedAt", "retentionMonths", "expiresAt", "color",
-    "fileUrl", "filePath", "fileName", "fileType", "fileSize", "sha256", "pdfText", "pdfTextStatus",
+    "fileUrl", "filePath", "fileName", "fileType", "fileSize", "sha256", "pdfText", "pdfTextStatus", "frSummary", "frKeywords",
     "timelineDate", "timelineTitle", "timelineContent", "timelineColor",
     "shared", "sharedBeforeTrash", "deletedAt", "deletedBy",
     "done", "doneAt", "recurrence", "seriesId", "occurrence"

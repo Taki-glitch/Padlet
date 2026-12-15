@@ -35,6 +35,7 @@ import { initLibrary, renderSavedSearches, renderThemes, createEmpty, sortDocume
 import { initRead, openFromHash, openReadModal, closeReadModal } from "./ui/read.mjs";
 import { initForms, closeFormIfConfirmed, openTimelineForm, openForm, canonicalTheme, removeSupabaseFile } from "./ui/forms.mjs";
 import { initPdf, foldedPdfText, pdfSnippetFor, indexPdfText, updatePdfIndexSummary } from "./ui/pdf.mjs";
+import { initFrench, updateFrenchStats } from "./ui/french.mjs";
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
@@ -328,6 +329,7 @@ async function startFirestoreSession(session) {
             setStatus(isAdmin() ? `${items.length} élément${items.length > 1 ? "s" : ""} synchronisé${items.length > 1 ? "s" : ""}.` : "");
             openFromHash();
             updatePdfIndexSummary();
+            updateFrenchStats();
             renderSavedSearches();
             updateSharingSummary();
             maybeShowGuide();
@@ -634,7 +636,7 @@ function filteredItems() {
     return items.filter((item) => {
         const identity = item.id || item;
         const haystack = normalizeSearchText([
-            item.title, item.summary, item.description, item.tags, item.collections, item.theme, item.content,
+            item.title, item.summary, item.description, item.tags, item.collections, item.theme, item.content, item.frSummary, item.frKeywords,
             item.fileName, item.fileType, item.date, item.publishedAt, item.expiresAt, item.retentionMonths
         ].filter((value) => value !== null && value !== undefined && value !== "").join(" ")) + foldedPdfText(item);
         const matchesSearch = terms.every((term) => haystack.includes(term));
@@ -1155,6 +1157,7 @@ initLibrary(uiContext);
 initRead(uiContext);
 initForms(uiContext);
 initPdf(uiContext);
+initFrench(uiContext);
 initModalFocusReturn();
 
 // Application installable et ouverture sans réseau (sw.js). Uniquement sur le site publié (https), pas en local,

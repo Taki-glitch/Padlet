@@ -16,6 +16,7 @@ service cloud.firestore {
         && optionalString(data, 'timelineDate', 10) && optionalString(data, 'color', 20)
         && optionalString(data, 'timelineColor', 20)
         && optionalString(data, 'pdfText', 20000) && optionalString(data, 'pdfTextStatus', 10)
+        && optionalString(data, 'frSummary', 5000) && optionalString(data, 'frKeywords', 1000)
         && (!('type' in data) || data.type in ['document', 'deadline'])
         && (!('tags' in data) || (data.tags is list && data.tags.size() <= 50) || (data.tags is string && data.tags.size() <= 2000))
         && (!('retentionMonths' in data) || (data.retentionMonths is number && data.retentionMonths >= 0 && data.retentionMonths <= 600) || (data.retentionMonths is string && data.retentionMonths.size() <= 4))

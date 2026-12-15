@@ -4,6 +4,7 @@ const ITEMS = [
   { id: "d1", type: "document", title: "Rapport annuel", summary: "Synthèse de l’année.", theme: "Finances", tags: "rapport", date: day(-40), shared: true, fileName: "rapport.pdf", fileType: "application/pdf", filePath: "2026/rapport.pdf" },
   { id: "d2", type: "document", title: "Compte rendu de réunion", summary: "Décisions prises.", theme: "Organisation", tags: "réunion", date: day(-5), shared: true },
   { id: "d3", type: "document", title: "Programme de l’assemblée", summary: "Ordre du jour.", theme: "Organisation", tags: "", date: day(20), shared: true },
+  { id: "d4", type: "document", title: "Молитва и молодёжь", summary: "Встречи молодёжи по пятницам.", theme: "Jeunesse", tags: "", date: day(-12), shared: true, frSummary: "Réunions de prière des jeunes chaque vendredi : organisation, chants et lecture commentée.", frKeywords: "prière, jeunesse, vendredi" },
   { id: "e1", type: "deadline", title: "Envoyer le bilan", date: day(3), status: "todo" }
 ];
 const snapshot = (list) => ({ docs: list.map((item) => ({ id: item.id, data: () => item, exists: () => true })), empty: !list.length, size: list.length, forEach(fn) { this.docs.forEach(fn); } });

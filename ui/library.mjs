@@ -4,6 +4,7 @@ import { $ } from "./dom.mjs";
 import { dateLabel } from "../supabase/functions/_shared/expiration.mjs";
 import { isLongText } from "../modules/links.mjs";
 import { searchTerms, hiddenMatchFields } from "../modules/search.mjs";
+import { frenchSnippet } from "../modules/french.mjs";
 import { sanitizeSaved, addSaved, removeSaved } from "../modules/savedSearches.mjs";
 import { isPinned, withPinnedFirst } from "../modules/pins.mjs";
 import { cleanBulkText, addTag, bulkSummary } from "../modules/bulk.mjs";
@@ -179,8 +180,10 @@ function createDocumentCard(item) {
         more.addEventListener("click", (event) => { event.stopPropagation(); openReadModal(item); });
         card.append(more);
     }
-    const hiddenMatches = hiddenMatchFields(item, searchTerms(ctx.searchInput.value));
+    const frSnippet = frenchSnippet(item, searchTerms(ctx.searchInput.value));
+    const hiddenMatches = hiddenMatchFields(item, searchTerms(ctx.searchInput.value)).filter((label) => !frSnippet || !label.endsWith("en français"));
     if (hiddenMatches.length) { const hint = document.createElement("p"); hint.className = "search-hint"; hint.textContent = `Trouvé aussi dans : ${hiddenMatches.join(", ")}`; card.append(hint); }
+    if (frSnippet) { const found = document.createElement("p"); found.className = "french-snippet"; found.textContent = `En français : ${frSnippet}`; card.append(found); }
     const pdfSnippet = pdfSnippetFor(item);
     if (pdfSnippet) { const found = document.createElement("p"); found.className = "pdf-snippet"; found.textContent = `Dans le PDF : ${pdfSnippet}`; card.append(found); }
     if (tags.childElementCount) card.append(tags);

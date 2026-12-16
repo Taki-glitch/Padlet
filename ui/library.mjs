@@ -1,6 +1,7 @@
 // Écran « Documents » : cartes, recherches enregistrées, actions groupées.
 // Extrait de script.js : les fonctions communes et l'état partagé arrivent par initialisation (voir initLibrary dans script.js).
 import { $ } from "./dom.mjs";
+import { enableDragScroll } from "./drag-scroll.mjs";
 import { dateLabel } from "../supabase/functions/_shared/expiration.mjs";
 import { isLongText } from "../modules/links.mjs";
 import { searchTerms, hiddenMatchFields } from "../modules/search.mjs";
@@ -233,6 +234,7 @@ function createActions(item) {
 export function initLibrary(context) {
     ctx = context;
     ({ canonicalTheme, closeReadModal, displayTheme, documentItems, filteredItems, formatTags, highlightSearchTerms, isAdmin, isFavorite, mergeItem, normalizeOrganizationValue, openForm, openReadModal, pdfSnippetFor, refreshAdminFirestoreSession, removeItem, render, renderMarkdownSummary, requireAdmin, setStatus, setView, toggleDocumentSelection, toggleFavorite } = context);
+    enableDragScroll(ctx.viewThemes);
     $("saved-searches").addEventListener("change", (event) => {
         const entry = loadSavedSearches().find((item) => item.name === event.target.value);
         if (!entry) return;

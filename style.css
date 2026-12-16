@@ -610,3 +610,10 @@ body[data-theme="dark"] .timeline-list-heading { color:#e0e7ff; }
 #doc-fr-status:empty { display:none; }
 #doc-fr-status { font-weight:600; }
 .fr-import label { margin:0; } .fr-import .option-row { color:var(--text); font-size:.9rem; } .fr-import .option-row small { color:var(--muted); font-weight:500; }
+
+/* Documents par thème : cliquer-glisser à la souris pour défiler de côté (ui/drag-scroll.mjs) */
+@media (hover:hover) and (pointer:fine) and (min-width:701px) {
+    #view-themes:not(.list-view) { cursor:grab; }
+    #view-themes:not(.list-view) .theme-column { cursor:grab; }
+}
+#view-themes.dragging, #view-themes.dragging * { cursor:grabbing!important; user-select:none; }

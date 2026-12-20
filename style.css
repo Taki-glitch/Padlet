@@ -617,3 +617,6 @@ body[data-theme="dark"] .timeline-list-heading { color:#e0e7ff; }
     #view-themes:not(.list-view) .theme-column { cursor:grab; }
 }
 #view-themes.dragging, #view-themes.dragging * { cursor:grabbing!important; user-select:none; }
+/* Icône du site devant le titre de l'en-tête (remplace l'ancien emoji). */
+.site-title { display:flex; align-items:center; gap:.55rem; }
+.site-logo { flex:none; width:2rem; height:2rem; border-radius:.5rem; }

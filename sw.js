@@ -5,7 +5,7 @@
 // La version doit rester égale à APP_VERSION (modules/version.mjs) : vérifié par tests/offline.test.mjs.
 const VERSION = "1.0.0";
 const CACHE = `padlet-${VERSION}`;
-const SHELL = ["./", "index.html", "style.css", "theme-init.js", "script.js", "supabase-config.js", "manifest.webmanifest", "icons/icon-192.png"];
+const SHELL = ["./", "index.html", "style.css", "theme-init.js", "script.js", "supabase-config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon.svg"];
 const PINNED_CDN = [/^https:\/\/www\.gstatic\.com\/firebasejs\/\d/, /^https:\/\/cdn\.jsdelivr\.net\/npm\/(@[^/]+\/)?[^/@]+@\d/, /^https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/[^/]+\/\d/];
 
 self.addEventListener("install", (event) => {
